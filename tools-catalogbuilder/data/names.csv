@@ -4,6 +4,9 @@
 # Astronomiska Sällskapet, Nationalencyklopedin, sv.wikipedia). Lämna "svenska" tomt för att använda
 # det engelska/internationella namnet.
 #
+# Kontrollerad 2026-11-11 mot svenska Wikipedia (artikeln Stjärnbild + artikeltitlar), Wikidata och
+# Stellariums svenska översättning.
+#
 # status: "ok" = kontrollerad mot två källor · "granska" = sannolikt rätt, ej dubbelkollad
 #         "osäker" = behöver kontrolleras särskilt (flera varianter förekommer)
 #
@@ -11,120 +14,120 @@
 # Stjärnbilder får sitt latinska namn (internationell standard) som engelskt namn.
 #
 # --- Solsystemet ---
-body:sun;solsystem;Sun;Solen;allmänt;ok
-body:moon;solsystem;Moon;Månen;allmänt;ok
-body:mercury;solsystem;Mercury;Merkurius;allmänt;ok
-body:venus;solsystem;Venus;Venus;allmänt;ok
-body:mars;solsystem;Mars;Mars;allmänt;ok
-body:jupiter;solsystem;Jupiter;Jupiter;allmänt;ok
-body:saturn;solsystem;Saturn;Saturnus;allmänt;ok
-body:uranus;solsystem;Uranus;Uranus;allmänt;ok
-body:neptune;solsystem;Neptune;Neptunus;allmänt;ok
+body:sun;solsystem;Sun;Solen;sv.wikipedia;ok
+body:moon;solsystem;Moon;Månen;sv.wikipedia;ok
+body:mercury;solsystem;Mercury;Merkurius;sv.wikipedia;ok
+body:venus;solsystem;Venus;Venus;sv.wikipedia;ok
+body:mars;solsystem;Mars;Mars;sv.wikipedia;ok
+body:jupiter;solsystem;Jupiter;Jupiter;sv.wikipedia;ok
+body:saturn;solsystem;Saturn;Saturnus;sv.wikipedia;ok
+body:uranus;solsystem;Uranus;Uranus;sv.wikipedia;ok
+body:neptune;solsystem;Neptune;Neptunus;sv.wikipedia;ok
 #
 # --- Övrigt ---
-dso:m31;galax;Andromeda Galaxy;Andromedagalaxen;allmänt;ok
+dso:m31;galax;Andromeda Galaxy;Andromedagalaxen;sv.wikipedia;ok
 sat:iss;satellit;ISS;ISS;allmänt;ok
 #
 # --- Stjärnor med eget svenskt namn ---
-hip:11767;stjärna;Polaris;Polstjärnan;allmänt;ok
+hip:11767;stjärna;Polaris;Polstjärnan;sv.wikipedia;ok
 #
 # --- Asterismer (stjärnmönster som inte är officiella stjärnbilder) ---
-ast:big_dipper;asterism;Big Dipper;Karlavagnen;allmänt;ok
-ast:little_dipper;asterism;Little Dipper;Lilla karlavagnen;sv.wikipedia;granska
-ast:summer_triangle;asterism;Summer Triangle;Sommartriangeln;allmänt;ok
-ast:winter_triangle;asterism;Winter Triangle;Vintertriangeln;sv.wikipedia;granska
-ast:winter_hexagon;asterism;Winter Hexagon;Vintersexhörningen;sv.wikipedia;granska
-ast:orions_belt;asterism;Orion's Belt;Orions bälte;allmänt;ok
-ast:pleiades;asterism;Pleiades;Plejaderna;allmänt;ok
-ast:northern_cross;asterism;Northern Cross;Norra korset;sv.wikipedia;granska
-ast:great_square;asterism;Great Square of Pegasus;Pegasusfyrkanten;sv.wikipedia;granska
+ast:big_dipper;asterism;Big Dipper;Karlavagnen;sv.wikipedia;ok
+ast:little_dipper;asterism;Little Dipper;Lilla karlavagnen;sv.wikipedia (omdirigering till Lilla björnen);ok
+ast:summer_triangle;asterism;Summer Triangle;Sommartriangeln;sv.wikipedia;ok
+ast:winter_triangle;asterism;Winter Triangle;Vintertriangeln;sv.wikipedia (omdirigering till Vintersexhörningen);ok
+ast:winter_hexagon;asterism;Winter Hexagon;Vintersexhörningen;sv.wikipedia;ok
+ast:orions_belt;asterism;Orion's Belt;Orions bälte;sv.wikipedia;ok
+ast:pleiades;asterism;Pleiades;Plejaderna;sv.wikipedia;ok
+ast:northern_cross;asterism;Northern Cross;Norra korset;sv.wikipedia (Svanen);ok
+ast:great_square;asterism;Great Square of Pegasus;Stora kvadraten i Pegasus;sv.wikipedia (Pegasus) + Stellarium;ok
 #
 # --- De 88 stjärnbilderna ---
-con:And;stjärnbild;Andromeda;Andromeda;sv.wikipedia;granska
-con:Ant;stjärnbild;Antlia;Luftpumpen;sv.wikipedia;granska
-con:Aps;stjärnbild;Apus;Paradisfågeln;sv.wikipedia;granska
-con:Aqr;stjärnbild;Aquarius;Vattumannen;sv.wikipedia;granska
-con:Aql;stjärnbild;Aquila;Örnen;sv.wikipedia;granska
-con:Ara;stjärnbild;Ara;Altaret;sv.wikipedia;granska
-con:Ari;stjärnbild;Aries;Väduren;sv.wikipedia;granska
-con:Aur;stjärnbild;Auriga;Kusken;sv.wikipedia;granska
-con:Boo;stjärnbild;Boötes;Björnvaktaren;sv.wikipedia;granska
-con:Cae;stjärnbild;Caelum;Gravstickeln;sv.wikipedia;osäker
-con:Cam;stjärnbild;Camelopardalis;Giraffen;sv.wikipedia;granska
-con:Cnc;stjärnbild;Cancer;Kräftan;sv.wikipedia;granska
-con:CVn;stjärnbild;Canes Venatici;Jakthundarna;sv.wikipedia;granska
-con:CMa;stjärnbild;Canis Major;Stora hunden;sv.wikipedia;granska
-con:CMi;stjärnbild;Canis Minor;Lilla hunden;sv.wikipedia;granska
-con:Cap;stjärnbild;Capricornus;Stenbocken;sv.wikipedia;granska
-con:Car;stjärnbild;Carina;Kölen;sv.wikipedia;granska
-con:Cas;stjärnbild;Cassiopeia;Cassiopeja;sv.wikipedia;osäker
-con:Cen;stjärnbild;Centaurus;Kentauren;sv.wikipedia;osäker
-con:Cep;stjärnbild;Cepheus;Cepheus;sv.wikipedia;granska
-con:Cet;stjärnbild;Cetus;Valfisken;sv.wikipedia;granska
-con:Cha;stjärnbild;Chamaeleon;Kameleonten;sv.wikipedia;granska
-con:Cir;stjärnbild;Circinus;Cirkelpassaren;sv.wikipedia;osäker
-con:Col;stjärnbild;Columba;Duvan;sv.wikipedia;granska
-con:Com;stjärnbild;Coma Berenices;Berenikes hår;sv.wikipedia;granska
-con:CrA;stjärnbild;Corona Australis;Södra kronan;sv.wikipedia;granska
-con:CrB;stjärnbild;Corona Borealis;Norra kronan;sv.wikipedia;granska
-con:Crv;stjärnbild;Corvus;Korpen;sv.wikipedia;granska
-con:Crt;stjärnbild;Crater;Bägaren;sv.wikipedia;granska
-con:Cru;stjärnbild;Crux;Södra korset;sv.wikipedia;granska
-con:Cyg;stjärnbild;Cygnus;Svanen;sv.wikipedia;granska
-con:Del;stjärnbild;Delphinus;Delfinen;sv.wikipedia;granska
-con:Dor;stjärnbild;Dorado;Svärdfisken;sv.wikipedia;granska
-con:Dra;stjärnbild;Draco;Draken;sv.wikipedia;granska
-con:Equ;stjärnbild;Equuleus;Lilla hästen;sv.wikipedia;granska
-con:Eri;stjärnbild;Eridanus;Floden Eridanus;sv.wikipedia;osäker
-con:For;stjärnbild;Fornax;Ugnen;sv.wikipedia;granska
-con:Gem;stjärnbild;Gemini;Tvillingarna;sv.wikipedia;granska
-con:Gru;stjärnbild;Grus;Tranan;sv.wikipedia;granska
-con:Her;stjärnbild;Hercules;Herkules;sv.wikipedia;granska
-con:Hor;stjärnbild;Horologium;Pendeluret;sv.wikipedia;granska
-con:Hya;stjärnbild;Hydra;Vattenormen;sv.wikipedia;granska
-con:Hyi;stjärnbild;Hydrus;Lilla vattenormen;sv.wikipedia;granska
-con:Ind;stjärnbild;Indus;Indianen;sv.wikipedia;granska
-con:Lac;stjärnbild;Lacerta;Ödlan;sv.wikipedia;granska
-con:Leo;stjärnbild;Leo;Lejonet;sv.wikipedia;granska
-con:LMi;stjärnbild;Leo Minor;Lilla lejonet;sv.wikipedia;granska
-con:Lep;stjärnbild;Lepus;Haren;sv.wikipedia;granska
-con:Lib;stjärnbild;Libra;Vågen;sv.wikipedia;granska
-con:Lup;stjärnbild;Lupus;Vargen;sv.wikipedia;granska
-con:Lyn;stjärnbild;Lynx;Lodjuret;sv.wikipedia;granska
-con:Lyr;stjärnbild;Lyra;Lyran;sv.wikipedia;granska
-con:Men;stjärnbild;Mensa;Taffelberget;sv.wikipedia;osäker
-con:Mic;stjärnbild;Microscopium;Mikroskopet;sv.wikipedia;granska
-con:Mon;stjärnbild;Monoceros;Enhörningen;sv.wikipedia;granska
-con:Mus;stjärnbild;Musca;Flugan;sv.wikipedia;granska
-con:Nor;stjärnbild;Norma;Vinkelhaken;sv.wikipedia;osäker
-con:Oct;stjärnbild;Octans;Oktanten;sv.wikipedia;granska
-con:Oph;stjärnbild;Ophiuchus;Ormbäraren;sv.wikipedia;granska
-con:Ori;stjärnbild;Orion;Orion;sv.wikipedia;granska
-con:Pav;stjärnbild;Pavo;Påfågeln;sv.wikipedia;granska
-con:Peg;stjärnbild;Pegasus;Pegasus;sv.wikipedia;granska
-con:Per;stjärnbild;Perseus;Perseus;sv.wikipedia;granska
-con:Phe;stjärnbild;Phoenix;Fenix;sv.wikipedia;granska
-con:Pic;stjärnbild;Pictor;Målaren;sv.wikipedia;granska
-con:Psc;stjärnbild;Pisces;Fiskarna;sv.wikipedia;granska
-con:PsA;stjärnbild;Piscis Austrinus;Södra fisken;sv.wikipedia;granska
-con:Pup;stjärnbild;Puppis;Akterskeppet;sv.wikipedia;granska
-con:Pyx;stjärnbild;Pyxis;Kompassen;sv.wikipedia;osäker
-con:Ret;stjärnbild;Reticulum;Rombiska nätet;sv.wikipedia;osäker
-con:Sge;stjärnbild;Sagitta;Pilen;sv.wikipedia;granska
-con:Sgr;stjärnbild;Sagittarius;Skytten;sv.wikipedia;granska
-con:Sco;stjärnbild;Scorpius;Skorpionen;sv.wikipedia;granska
-con:Scl;stjärnbild;Sculptor;Bildhuggaren;sv.wikipedia;granska
-con:Sct;stjärnbild;Scutum;Skölden;sv.wikipedia;granska
-con:Ser;stjärnbild;Serpens;Ormen;sv.wikipedia;granska
-con:Sex;stjärnbild;Sextans;Sextanten;sv.wikipedia;granska
-con:Tau;stjärnbild;Taurus;Oxen;sv.wikipedia;granska
-con:Tel;stjärnbild;Telescopium;Kikaren;sv.wikipedia;osäker
-con:Tri;stjärnbild;Triangulum;Triangeln;sv.wikipedia;granska
-con:TrA;stjärnbild;Triangulum Australe;Södra triangeln;sv.wikipedia;granska
-con:Tuc;stjärnbild;Tucana;Tukanen;sv.wikipedia;granska
-con:UMa;stjärnbild;Ursa Major;Stora björnen;sv.wikipedia;granska
-con:UMi;stjärnbild;Ursa Minor;Lilla björnen;sv.wikipedia;granska
-con:Vel;stjärnbild;Vela;Seglet;sv.wikipedia;granska
-con:Vir;stjärnbild;Virgo;Jungfrun;sv.wikipedia;granska
-con:Vol;stjärnbild;Volans;Flygfisken;sv.wikipedia;granska
-con:Vul;stjärnbild;Vulpecula;Räven;sv.wikipedia;granska
+con:And;stjärnbild;Andromeda;Andromeda;sv.wikipedia + Wikidata + Stellarium;ok
+con:Ant;stjärnbild;Antlia;Luftpumpen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Aps;stjärnbild;Apus;Paradisfågeln;sv.wikipedia + Wikidata + Stellarium;ok
+con:Aqr;stjärnbild;Aquarius;Vattumannen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Aql;stjärnbild;Aquila;Örnen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Ara;stjärnbild;Ara;Altaret;sv.wikipedia + Wikidata + Stellarium;ok
+con:Ari;stjärnbild;Aries;Väduren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Aur;stjärnbild;Auriga;Kusken;sv.wikipedia + Wikidata + Stellarium;ok
+con:Boo;stjärnbild;Boötes;Björnvaktaren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cae;stjärnbild;Caelum;Gravstickeln;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cam;stjärnbild;Camelopardalis;Giraffen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cnc;stjärnbild;Cancer;Kräftan;sv.wikipedia + Wikidata + Stellarium;ok
+con:CVn;stjärnbild;Canes Venatici;Jakthundarna;sv.wikipedia + Wikidata + Stellarium;ok
+con:CMa;stjärnbild;Canis Major;Stora hunden;sv.wikipedia + Wikidata + Stellarium;ok
+con:CMi;stjärnbild;Canis Minor;Lilla hunden;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cap;stjärnbild;Capricornus;Stenbocken;sv.wikipedia + Wikidata + Stellarium;ok
+con:Car;stjärnbild;Carina;Kölen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cas;stjärnbild;Cassiopeia;Cassiopeja;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cen;stjärnbild;Centaurus;Kentauren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cep;stjärnbild;Cepheus;Cepheus;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cet;stjärnbild;Cetus;Valfisken;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cha;stjärnbild;Chamaeleon;Kameleonten;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cir;stjärnbild;Circinus;Cirkelpassaren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Col;stjärnbild;Columba;Duvan;sv.wikipedia + Wikidata + Stellarium;ok
+con:Com;stjärnbild;Coma Berenices;Berenikes hår;sv.wikipedia + Wikidata + Stellarium;ok
+con:CrA;stjärnbild;Corona Australis;Södra kronan;sv.wikipedia + Wikidata + Stellarium;ok
+con:CrB;stjärnbild;Corona Borealis;Norra kronan;sv.wikipedia + Wikidata + Stellarium;ok
+con:Crv;stjärnbild;Corvus;Korpen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Crt;stjärnbild;Crater;Bägaren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cru;stjärnbild;Crux;Södra korset;sv.wikipedia + Wikidata + Stellarium;ok
+con:Cyg;stjärnbild;Cygnus;Svanen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Del;stjärnbild;Delphinus;Delfinen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Dor;stjärnbild;Dorado;Svärdfisken;sv.wikipedia + Wikidata + Stellarium;ok
+con:Dra;stjärnbild;Draco;Draken;sv.wikipedia + Wikidata + Stellarium;ok
+con:Equ;stjärnbild;Equuleus;Lilla hästen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Eri;stjärnbild;Eridanus;Eridanus;sv.wikipedia + Wikidata + Stellarium;ok
+con:For;stjärnbild;Fornax;Ugnen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Gem;stjärnbild;Gemini;Tvillingarna;sv.wikipedia + Wikidata + Stellarium;ok
+con:Gru;stjärnbild;Grus;Tranan;sv.wikipedia + Wikidata + Stellarium;ok
+con:Her;stjärnbild;Hercules;Herkules;sv.wikipedia + Wikidata + Stellarium;ok
+con:Hor;stjärnbild;Horologium;Pendeluret;sv.wikipedia + Wikidata + Stellarium;ok
+con:Hya;stjärnbild;Hydra;Vattenormen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Hyi;stjärnbild;Hydrus;Lilla vattenormen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Ind;stjärnbild;Indus;Indianen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Lac;stjärnbild;Lacerta;Ödlan;sv.wikipedia + Wikidata + Stellarium;ok
+con:Leo;stjärnbild;Leo;Lejonet;sv.wikipedia + Wikidata + Stellarium;ok
+con:LMi;stjärnbild;Leo Minor;Lilla lejonet;sv.wikipedia + Wikidata + Stellarium;ok
+con:Lep;stjärnbild;Lepus;Haren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Lib;stjärnbild;Libra;Vågen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Lup;stjärnbild;Lupus;Vargen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Lyn;stjärnbild;Lynx;Lodjuret;sv.wikipedia + Wikidata + Stellarium;ok
+con:Lyr;stjärnbild;Lyra;Lyran;sv.wikipedia + Wikidata + Stellarium;ok
+con:Men;stjärnbild;Mensa;Taffelberget;sv.wikipedia + Wikidata + Stellarium;ok
+con:Mic;stjärnbild;Microscopium;Mikroskopet;sv.wikipedia + Wikidata + Stellarium;ok
+con:Mon;stjärnbild;Monoceros;Enhörningen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Mus;stjärnbild;Musca;Flugan;sv.wikipedia + Wikidata + Stellarium;ok
+con:Nor;stjärnbild;Norma;Vinkelhaken;sv.wikipedia + Wikidata + Stellarium;ok
+con:Oct;stjärnbild;Octans;Oktanten;sv.wikipedia + Wikidata + Stellarium;ok
+con:Oph;stjärnbild;Ophiuchus;Ormbäraren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Ori;stjärnbild;Orion;Orion;sv.wikipedia + Wikidata + Stellarium;ok
+con:Pav;stjärnbild;Pavo;Påfågeln;sv.wikipedia + Wikidata + Stellarium;ok
+con:Peg;stjärnbild;Pegasus;Pegasus;sv.wikipedia + Wikidata + Stellarium;ok
+con:Per;stjärnbild;Perseus;Perseus;sv.wikipedia + Wikidata + Stellarium;ok
+con:Phe;stjärnbild;Phoenix;Fenix;sv.wikipedia + Wikidata + Stellarium;ok
+con:Pic;stjärnbild;Pictor;Målaren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Psc;stjärnbild;Pisces;Fiskarna;sv.wikipedia + Wikidata + Stellarium;ok
+con:PsA;stjärnbild;Piscis Austrinus;Södra fisken;sv.wikipedia + Wikidata + Stellarium;ok
+con:Pup;stjärnbild;Puppis;Akterskeppet;sv.wikipedia + Wikidata + Stellarium;ok
+con:Pyx;stjärnbild;Pyxis;Kompassen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Ret;stjärnbild;Reticulum;Rombiska nätet;sv.wikipedia + Wikidata + Stellarium;ok
+con:Sge;stjärnbild;Sagitta;Pilen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Sgr;stjärnbild;Sagittarius;Skytten;sv.wikipedia + Wikidata + Stellarium;ok
+con:Sco;stjärnbild;Scorpius;Skorpionen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Scl;stjärnbild;Sculptor;Bildhuggaren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Sct;stjärnbild;Scutum;Skölden;sv.wikipedia + Wikidata + Stellarium;ok
+con:Ser;stjärnbild;Serpens;Ormen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Sex;stjärnbild;Sextans;Sextanten;sv.wikipedia + Wikidata + Stellarium;ok
+con:Tau;stjärnbild;Taurus;Oxen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Tel;stjärnbild;Telescopium;Kikaren;sv.wikipedia + Wikidata + Stellarium;ok
+con:Tri;stjärnbild;Triangulum;Triangeln;sv.wikipedia + Wikidata + Stellarium;ok
+con:TrA;stjärnbild;Triangulum Australe;Södra triangeln;sv.wikipedia + Wikidata + Stellarium;ok
+con:Tuc;stjärnbild;Tucana;Tukanen;sv.wikipedia + Wikidata + Stellarium;ok
+con:UMa;stjärnbild;Ursa Major;Stora björnen;sv.wikipedia + Wikidata + Stellarium;ok
+con:UMi;stjärnbild;Ursa Minor;Lilla björnen;sv.wikipedia + Wikidata + Stellarium;ok
+con:Vel;stjärnbild;Vela;Seglet;sv.wikipedia + Wikidata + Stellarium;ok
+con:Vir;stjärnbild;Virgo;Jungfrun;sv.wikipedia + Wikidata + Stellarium;ok
+con:Vol;stjärnbild;Volans;Flygfisken;sv.wikipedia + Wikidata + Stellarium;ok
+con:Vul;stjärnbild;Vulpecula;Räven;sv.wikipedia + Wikidata + Stellarium;ok
