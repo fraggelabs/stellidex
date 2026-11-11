@@ -1,6 +1,6 @@
 # Alla biblioteksversioner på ett ställe. Verifierade mot Google Maven / Maven Central 2026-11-11.
 [versions]
-agp = "9.4.1"
+agp = "9.5.1"
 kotlin = "2.4.21"
 composeBom = "2026.09.00"
 # Material 3 Expressive ligger i 1.5.0 (BOM pekar fortfarande på 1.4.0). Byt till "1.5.0" när den är stabil.

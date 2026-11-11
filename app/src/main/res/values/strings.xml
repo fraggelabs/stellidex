@@ -1,7 +1,71 @@
 <resources>
     <string name="app_name">Stellidex</string>
-    <string name="stage0_title">Foundation in place</string>
-    <string name="stage0_sun_altitude">Sun altitude in Stockholm right now: %1$s°</string>
-    <string name="stage0_star_count">Stars in the built-in catalogue: %1$d</string>
-    <string name="stage0_constellation_count">Constellations: %1$d</string>
+
+    <string name="close">Close</string>
+    <string name="action_constellations">Show constellations</string>
+    <string name="action_follow_device">Follow the phone</string>
+    <string name="action_settings">Settings</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+
+    <!-- Shown at the top: the direction the phone points, e.g. "312° north-west" -->
+    <string name="heading_readout">%1$d° %2$s</string>
+
+    <!-- Eight compass points, clockwise from north, drawn along the horizon -->
+    <string-array name="compass_short">
+        <item>N</item>
+        <item>NE</item>
+        <item>E</item>
+        <item>SE</item>
+        <item>S</item>
+        <item>SW</item>
+        <item>W</item>
+        <item>NW</item>
+    </string-array>
+
+    <string name="chip_calibrate">Calibrate the compass</string>
+    <string name="chip_default_location">Showing the sky from Stockholm. Use my location</string>
+
+    <string name="calibration_title">The compass is unsure</string>
+    <string name="calibration_body">Move the phone in a figure of eight a few times, away from metal and magnets. This closes by itself when the compass is accurate again.\n\nStill a little off? Drag sideways with two fingers to line the map up with the Moon or a bright star.</string>
+
+    <string name="kind_star">Star</string>
+    <string name="kind_planet">Planet</string>
+    <string name="kind_sun">Star</string>
+    <string name="kind_moon">Earth\'s moon</string>
+    <string name="kind_galaxy">Galaxy</string>
+    <string name="kind_constellation">Constellation</string>
+
+    <string name="where_above_horizon">%1$d° above the horizon in the %2$s</string>
+    <string name="where_below_horizon">Below the horizon right now, in the %1$s</string>
+
+    <string name="fact_brightness">Brightness</string>
+    <string name="fact_distance">Distance</string>
+    <string name="fact_illuminated">Illuminated</string>
+    <string name="fact_rises">Rises</string>
+    <string name="fact_sets">Sets</string>
+    <string name="fact_rise_set">Rise and set</string>
+
+    <string name="value_magnitude">Magnitude %1$s</string>
+    <string name="value_percent">%1$d%%</string>
+    <string name="value_km">%1$s km</string>
+    <string name="value_million_km">%1$s million km</string>
+    <string name="value_light_years">%1$s light-years</string>
+    <string name="value_million_light_years">%1$s million light-years</string>
+    <string name="value_never_sets">Never sets here</string>
+    <string name="value_never_rises">Never rises here</string>
+
+
+    <!-- Eight compass directions, clockwise from north -->
+    <string-array name="compass_directions">
+        <item>north</item>
+        <item>north-east</item>
+        <item>east</item>
+        <item>south-east</item>
+        <item>south</item>
+        <item>south-west</item>
+        <item>west</item>
+        <item>north-west</item>
+    </string-array>
 </resources>

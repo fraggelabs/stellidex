@@ -1,7 +1,68 @@
 <resources>
     <string name="app_name">Stellidex</string>
-    <string name="stage0_title">Grunden är på plats</string>
-    <string name="stage0_sun_altitude">Solens höjd i Stockholm just nu: %1$s°</string>
-    <string name="stage0_star_count">Stjärnor i den inbyggda katalogen: %1$d</string>
-    <string name="stage0_constellation_count">Stjärnbilder: %1$d</string>
+
+    <string name="close">Stäng</string>
+    <string name="action_constellations">Visa stjärnbilder</string>
+    <string name="action_follow_device">Följ telefonen</string>
+    <string name="action_settings">Inställningar</string>
+
+    <string name="settings_title">Inställningar</string>
+    <string name="settings_language">Språk</string>
+
+    <string name="heading_readout">%1$d° %2$s</string>
+
+    <string-array name="compass_short">
+        <item>N</item>
+        <item>NO</item>
+        <item>Ö</item>
+        <item>SO</item>
+        <item>S</item>
+        <item>SV</item>
+        <item>V</item>
+        <item>NV</item>
+    </string-array>
+
+    <string name="chip_calibrate">Kalibrera kompassen</string>
+    <string name="chip_default_location">Visar himlen från Stockholm. Använd min plats</string>
+
+    <string name="calibration_title">Kompassen är osäker</string>
+    <string name="calibration_body">Rör telefonen i en liggande åtta några gånger, en bit från metall och magneter. Rutan stängs av sig själv när kompassen visar rätt igen.\n\nFortfarande lite fel? Dra i sidled med två fingrar tills kartan stämmer med månen eller en ljus stjärna.</string>
+
+    <string name="kind_star">Stjärna</string>
+    <string name="kind_planet">Planet</string>
+    <string name="kind_sun">Stjärna</string>
+    <string name="kind_moon">Jordens måne</string>
+    <string name="kind_galaxy">Galax</string>
+    <string name="kind_constellation">Stjärnbild</string>
+
+    <string name="where_above_horizon">%1$d° över horisonten i %2$s</string>
+    <string name="where_below_horizon">Under horisonten just nu, i %1$s</string>
+
+    <string name="fact_brightness">Ljusstyrka</string>
+    <string name="fact_distance">Avstånd</string>
+    <string name="fact_illuminated">Belyst</string>
+    <string name="fact_rises">Går upp</string>
+    <string name="fact_sets">Går ner</string>
+    <string name="fact_rise_set">Upp- och nedgång</string>
+
+    <string name="value_magnitude">Magnitud %1$s</string>
+    <string name="value_percent">%1$d %%</string>
+    <string name="value_km">%1$s km</string>
+    <string name="value_million_km">%1$s miljoner km</string>
+    <string name="value_light_years">%1$s ljusår</string>
+    <string name="value_million_light_years">%1$s miljoner ljusår</string>
+    <string name="value_never_sets">Går aldrig ner här</string>
+    <string name="value_never_rises">Går aldrig upp här</string>
+
+
+    <string-array name="compass_directions">
+        <item>norr</item>
+        <item>nordost</item>
+        <item>öster</item>
+        <item>sydost</item>
+        <item>söder</item>
+        <item>sydväst</item>
+        <item>väster</item>
+        <item>nordväst</item>
+    </string-array>
 </resources>

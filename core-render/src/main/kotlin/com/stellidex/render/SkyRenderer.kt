@@ -1,0 +1,495 @@
+package com.stellidex.render
+
+import android.opengl.GLES30
+import android.opengl.GLSurfaceView
+import com.stellidex.astro.unitVector
+import com.stellidex.catalog.Constellation
+import com.stellidex.catalog.StarCatalog
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.math.tan
+
+/**
+ * Ritar himlen med OpenGL ES 3.
+ *
+ * Stjärnor och stjärnbildslinjer laddas upp till grafikkortet en enda gång. Varje bildruta skickas
+ * sedan bara en vridningsmatris – grafikkortet gör resten. Därför räcker det gott till 120 bilder/s.
+ *
+ * Ritordning: himmel → linjer → stjärnor → galax/planeter/måne/sol → mark → trädlinje.
+ */
+class SkyRenderer(
+    private val catalog: StarCatalog,
+    private val constellations: List<Constellation>,
+    /** true för stjärnor som har ett eget namn. Bara de ritas – allt som syns ska gå att trycka på och få ett svar. */
+    private val namedStars: BooleanArray,
+    private val camera: CameraController,
+    /** Pixlar per dp – skärmens täthet. Gör att stjärnor blir lika stora på alla skärmar. */
+    private val density: Float,
+) : GLSurfaceView.Renderer {
+
+    /** Sätts av appen ungefär en gång per sekund. */
+    @Volatile
+    var scene: SkyScene? = null
+
+    /** 0 = vanliga färger, 1 = rött nattläge. */
+    @Volatile
+    var nightMode: Float = 0f
+
+    @Volatile
+    var showConstellationLines: Boolean = true
+
+    /** Senast ritade bildrutans kamera. Läses av textlagret. */
+    @Volatile
+    var frameCamera: FrameCamera? = null
+        private set
+
+    private var width = 1
+    private var height = 1
+
+    private var starProgram = 0
+    private var flatProgram = 0
+    private var spriteProgram = 0
+
+    private var starVao = 0
+    private var lineVao = 0
+    private var groundVao = 0
+    private var skyVao = 0
+    private var treeVao = 0
+    private var skyVertexCount = 0
+    private var treeVertexCount = 0
+    private var domeProgram = 0
+    private var emptyVao = 0
+    private var lineVertexCount = 0
+    private var groundVertexCount = 0
+
+    private val worldToEye = FloatArray(9)
+    private val equatorialToEye = FloatArray(9)
+    private val eye = FloatArray(3)
+    private val sunEye = FloatArray(3)
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        starProgram = buildProgram(Shaders.STAR_VERTEX, Shaders.STAR_FRAGMENT)
+        flatProgram = buildProgram(Shaders.FLAT_VERTEX, Shaders.FLAT_FRAGMENT)
+        spriteProgram = buildProgram(Shaders.SPRITE_VERTEX, Shaders.SPRITE_FRAGMENT)
+
+        starVao = uploadStars()
+        lineVao = uploadConstellationLines()
+        domeProgram = buildProgram(Shaders.DOME_VERTEX, Shaders.DOME_FRAGMENT)
+        uploadHemisphere(upper = false).let { (vao, count) -> groundVao = vao; groundVertexCount = count }
+        uploadHemisphere(upper = true).let { (vao, count) -> skyVao = vao; skyVertexCount = count }
+        uploadTreeline().let { (vao, count) -> treeVao = vao; treeVertexCount = count }
+        emptyVao = IntArray(1).also { GLES30.glGenVertexArrays(1, it, 0) }[0]
+
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        GLES30.glEnable(GLES30.GL_BLEND)
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        this.width = max(width, 1)
+        this.height = max(height, 1)
+        GLES30.glViewport(0, 0, width, height)
+    }
+
+    override fun onDrawFrame(gl: GL10?) {
+        val night = nightMode
+        GLES30.glClearColor(lerp(ZENITH[0], 0.035f, night), lerp(ZENITH[1], 0f, night), lerp(ZENITH[2], 0f, night), 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+
+        val fovDeg = camera.onFrame(System.nanoTime(), worldToEye)
+        val scene = scene ?: return
+
+        // Synfältet gäller skärmens kortaste sida; den andra sidan följer bildförhållandet.
+        val halfShort = (2.0 * tan(Math.toRadians(fovDeg / 4.0))).toFloat() // stereografisk projektion
+        val halfX: Float
+        val halfY: Float
+        if (width <= height) {
+            halfX = halfShort
+            halfY = halfShort * height / width
+        } else {
+            halfY = halfShort
+            halfX = halfShort * width / height
+        }
+        multiply(worldToEye, scene.equatorialToLocal, equatorialToEye)
+
+        val up = scene.equatorialToLocal.copyOfRange(6, 9)
+        val frame = FrameCamera(worldToEye.copyOf(), equatorialToEye.copyOf(), up, width, height, halfX, halfY, fovDeg)
+        frameCamera = frame
+
+        drawSky(halfX, halfY, night)
+        if (showConstellationLines) drawConstellationLines(halfX, halfY, night)
+        drawStars(halfX, halfY, fovDeg, night)
+        drawSprites(scene, frame, halfX, halfY, night)
+        drawGround(halfX, halfY, night)
+    }
+
+    // --- Ritning ---
+
+    private fun drawConstellationLines(halfX: Float, halfY: Float, night: Float) {
+        GLES30.glUseProgram(flatProgram)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        setMatrix(flatProgram, "uToEye", equatorialToEye)
+        GLES30.glUniform2f(uniform(flatProgram, "uHalf"), halfX, halfY)
+        GLES30.glUniform4f(
+            uniform(flatProgram, "uColor"),
+            lerp(0.45f, 0.55f, night), lerp(0.58f, 0f, night), lerp(0.85f, 0f, night), 0.34f,
+        )
+        GLES30.glLineWidth(max(1f, density * 0.6f))
+        GLES30.glBindVertexArray(lineVao)
+        GLES30.glDrawArrays(GLES30.GL_LINES, 0, lineVertexCount)
+    }
+
+    private fun drawStars(halfX: Float, halfY: Float, fovDeg: Float, night: Float) {
+        GLES30.glUseProgram(starProgram)
+        // Additiv blandning: överlappande stjärnor adderar ljus, precis som i verkligheten.
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+        setMatrix(starProgram, "uToEye", equatorialToEye)
+        GLES30.glUniform2f(uniform(starProgram, "uHalf"), halfX, halfY)
+        GLES30.glUniform1f(uniform(starProgram, "uLimitMag"), limitingMagnitude(fovDeg))
+        GLES30.glUniform1f(uniform(starProgram, "uDp"), density)
+        GLES30.glUniform1f(uniform(starProgram, "uNight"), night)
+        GLES30.glBindVertexArray(starVao)
+        GLES30.glDrawArrays(GLES30.GL_POINTS, 0, catalog.size)
+    }
+
+    private fun drawSprites(scene: SkyScene, frame: FrameCamera, halfX: Float, halfY: Float, night: Float) {
+        GLES30.glUseProgram(spriteProgram)
+        // "Förmultiplicerad" blandning: månens mörka sida täcker stjärnorna bakom.
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUniform2f(uniform(spriteProgram, "uHalf"), halfX, halfY)
+        GLES30.glUniform1f(uniform(spriteProgram, "uNight"), night)
+        GLES30.glBindVertexArray(emptyVao)
+
+        val pixelsPerDegree = frame.pixelsPerDegree
+        val hasSun = scene.sunDirection?.let { rotate(equatorialToEye, it, sunEye); true } ?: false
+
+        for (sprite in scene.sprites) {
+            rotate(equatorialToEye, sprite.direction, eye)
+            if (eye[2] > FrameCamera.BEHIND_LIMIT) continue // bakom oss
+
+            var limbCos = 1f
+            var limbSin = 0f
+            val size: Float
+            when (sprite.kind) {
+                SkySprite.Kind.PLANET -> {
+                    val b = max(PLANET_SIZE_REFERENCE_MAG - sprite.magnitude, 0f)
+                    val radius = density * max(2.2f, (0.75f + 0.42f * b.pow(1.15f)) * 1.15f)
+                    size = radius * 2f * 2.4f
+                }
+                SkySprite.Kind.SUN -> {
+                    // Skivan ritas förstorad – i verklig storlek (0,5°) vore den bara en prick.
+                    val disc = max(sprite.angularDiameterDeg.coerceAtLeast(2.2f) * pixelsPerDegree, 18f * density)
+                    size = disc / 0.33f
+                }
+                SkySprite.Kind.MOON -> {
+                    val disc = max(sprite.angularDiameterDeg.coerceAtLeast(1.8f) * pixelsPerDegree, 16f * density)
+                    size = disc / 0.62f
+                    if (hasSun) {
+                        // Riktningen mot solen, sedd på skärmen: dit ska månens ljusa sida peka.
+                        // Ta ett litet steg från månen mot solen och se åt vilket håll det går på skärmen.
+                        val dot = sunEye[0] * eye[0] + sunEye[1] * eye[1] + sunEye[2] * eye[2]
+                        val step = 0.02f
+                        val nx = eye[0] + (sunEye[0] - eye[0] * dot) * step
+                        val ny = eye[1] + (sunEye[1] - eye[1] * dot) * step
+                        val nz = eye[2] + (sunEye[2] - eye[2] * dot) * step
+                        val here = 2f / (1f - eye[2])
+                        val there = 2f / (1f - nz)
+                        val angle = atan2(ny * there - eye[1] * here, nx * there - eye[0] * here)
+                        limbCos = cos(angle)
+                        limbSin = sin(angle)
+                    }
+                }
+                SkySprite.Kind.GALAXY -> {
+                    size = max(sprite.angularDiameterDeg * pixelsPerDegree, 26f * density)
+                    limbCos = GALAXY_TILT_COS
+                    limbSin = GALAXY_TILT_SIN
+                }
+            }
+
+            GLES30.glUniform3f(uniform(spriteProgram, "uEye"), eye[0], eye[1], eye[2])
+            GLES30.glUniform1f(uniform(spriteProgram, "uSize"), min(size, MAX_POINT_SIZE))
+            GLES30.glUniform1i(uniform(spriteProgram, "uKind"), sprite.kind.shaderId)
+            GLES30.glUniform3f(uniform(spriteProgram, "uColor"), sprite.color[0], sprite.color[1], sprite.color[2])
+            GLES30.glUniform1f(uniform(spriteProgram, "uPhase"), sprite.illuminatedFraction)
+            GLES30.glUniform2f(uniform(spriteProgram, "uLimb"), limbCos, limbSin)
+            GLES30.glDrawArrays(GLES30.GL_POINTS, 0, 1)
+        }
+    }
+
+    /** Himlen: mörkblå rakt upp, något ljusare ner mot horisonten – som en klar natt. */
+    private fun drawSky(halfX: Float, halfY: Float, night: Float) {
+        GLES30.glUseProgram(domeProgram)
+        GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ZERO)
+        setMatrix(domeProgram, "uToEye", worldToEye)
+        GLES30.glUniform2f(uniform(domeProgram, "uHalf"), halfX, halfY)
+        GLES30.glUniform3f(
+            uniform(domeProgram, "uZenith"),
+            lerp(ZENITH[0], 0.035f, night), lerp(ZENITH[1], 0f, night), lerp(ZENITH[2], 0f, night),
+        )
+        GLES30.glUniform3f(
+            uniform(domeProgram, "uHorizon"),
+            lerp(HORIZON[0], 0.09f, night), lerp(HORIZON[1], 0f, night), lerp(HORIZON[2], 0f, night),
+        )
+        GLES30.glBindVertexArray(skyVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, skyVertexCount)
+    }
+
+    private fun drawGround(halfX: Float, halfY: Float, night: Float) {
+        GLES30.glUseProgram(flatProgram)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        setMatrix(flatProgram, "uToEye", worldToEye)
+        GLES30.glUniform2f(uniform(flatProgram, "uHalf"), halfX, halfY)
+
+        // Marken: nästan ogenomskinlig, så att man anar vad som finns under horisonten.
+        GLES30.glUniform4f(
+            uniform(flatProgram, "uColor"),
+            lerp(0.020f, 0.04f, night), lerp(0.026f, 0f, night), lerp(0.036f, 0f, night), 0.93f,
+        )
+        GLES30.glBindVertexArray(groundVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, groundVertexCount)
+
+        // Trädlinjen: helt ogenomskinlig siluett, en aning mörkare än marken.
+        GLES30.glUniform4f(
+            uniform(flatProgram, "uColor"),
+            lerp(0.012f, 0.03f, night), lerp(0.018f, 0f, night), lerp(0.026f, 0f, night), 1f,
+        )
+        GLES30.glBindVertexArray(treeVao)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, treeVertexCount)
+    }
+
+    /** Ju mer inzoomat, desto svagare stjärnor visas – annars blir vidvinkelbilden grötig. */
+
+    // --- Uppladdning till grafikkortet (görs en gång) ---
+
+    private fun uploadStars(): Int {
+        val figureStars = HashSet<Int>().also { set -> constellations.forEach { c -> c.lineHipPairs.forEach { set += it } } }
+        val data = FloatArray(catalog.size * 8)
+        for (i in 0 until catalog.size) {
+            val v = unitVector(catalog.raDeg[i].toDouble(), catalog.decDeg[i].toDouble())
+            val color = starColor(catalog.colorIndexBV[i])
+            val o = i * 8
+            data[o] = v[0].toFloat()
+            data[o + 1] = v[1].toFloat()
+            data[o + 2] = v[2].toFloat()
+            data[o + 3] = catalog.magnitude[i]
+            data[o + 4] = color[0]
+            data[o + 5] = color[1]
+            data[o + 6] = color[2]
+            // 0 = ritas inte, 1 = namngiven stjärna, 2 = namngiven stjärna som dessutom är hörn i en figur
+            data[o + 7] = if (!namedStars[i]) 0f else if (catalog.hip[i] in figureStars) 2f else 1f
+        }
+        val vao = createVertexArray(data)
+        val stride = 8 * 4
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, stride, 0)
+        GLES30.glEnableVertexAttribArray(1)
+        GLES30.glVertexAttribPointer(1, 1, GLES30.GL_FLOAT, false, stride, 3 * 4)
+        GLES30.glEnableVertexAttribArray(2)
+        GLES30.glVertexAttribPointer(2, 3, GLES30.GL_FLOAT, false, stride, 4 * 4)
+        GLES30.glEnableVertexAttribArray(3)
+        GLES30.glVertexAttribPointer(3, 1, GLES30.GL_FLOAT, false, stride, 7 * 4)
+        return vao
+    }
+
+    private fun uploadConstellationLines(): Int {
+        val points = ArrayList<Float>()
+        for (constellation in constellations) {
+            for (hip in constellation.lineHipPairs) {
+                val index = catalog.indexOfHip(hip)
+                if (index < 0) continue
+                val v = unitVector(catalog.raDeg[index].toDouble(), catalog.decDeg[index].toDouble())
+                points += v[0].toFloat()
+                points += v[1].toFloat()
+                points += v[2].toFloat()
+            }
+        }
+        lineVertexCount = points.size / 3
+        return createPositionArray(points.toFloatArray())
+    }
+
+    /** En halv sfär uppdelad i trianglar: övre halvan är himlen, undre halvan är marken. */
+    private fun uploadHemisphere(upper: Boolean): Pair<Int, Int> {
+        val rings = 9
+        val segments = 64
+        val sign = if (upper) 1.0 else -1.0
+        val points = ArrayList<Float>()
+        for (ring in 0 until rings) {
+            val near = sign * 90.0 * ring / rings
+            val far = sign * 90.0 * (ring + 1) / rings
+            for (segment in 0 until segments) {
+                val a0 = 360.0 * segment / segments
+                val a1 = 360.0 * (segment + 1) / segments
+                points.addDirection(a0, near); points.addDirection(a0, far); points.addDirection(a1, near)
+                points.addDirection(a1, near); points.addDirection(a0, far); points.addDirection(a1, far)
+            }
+        }
+        return createPositionArray(points.toFloatArray()) to points.size / 3
+    }
+
+    /**
+     * Trädlinjen: en mörk siluett av granskog runt hela horisonten. Formerna slumpas fram med ett
+     * fast frö, så skogen ser likadan ut varje gång appen startar.
+     *
+     * Består av ett lågt, böljande band (skogsbrynet) och enskilda granar som sticker upp ur det.
+     * Granarna är som högst ca 5° – ungefär som en skogskant en bit bort.
+     */
+    private fun uploadTreeline(): Pair<Int, Int> {
+        val random = java.util.Random(11)
+        val points = ArrayList<Float>()
+        fun triangle(az1: Double, alt1: Double, az2: Double, alt2: Double, az3: Double, alt3: Double) {
+            points.addDirection(az1, alt1); points.addDirection(az2, alt2); points.addDirection(az3, alt3)
+        }
+        // Brynets höjd varierar mjukt runt horisonten (0,1°–1,7°).
+        fun edgeHeight(az: Double) = 0.9 + 0.5 * sin(Math.toRadians(az * 3)) + 0.3 * sin(Math.toRadians(az * 7 + 40))
+
+        for (az in 0 until 360) {
+            val a0 = az.toDouble()
+            val a1 = a0 + 1.0
+            triangle(a0, -1.0, a1, -1.0, a0, edgeHeight(a0))
+            triangle(a1, -1.0, a1, edgeHeight(a1), a0, edgeHeight(a0))
+        }
+
+        var az = 0.0
+        while (az < 360.0) {
+            // Skogen är tätare och högre åt vissa håll, glesare åt andra.
+            val thickness = 0.55 + 0.45 * sin(Math.toRadians(az * 2 + 20))
+            val height = (1.6 + random.nextDouble() * 3.2) * (0.5 + 0.5 * thickness)
+            val width = height * (0.42 + random.nextDouble() * 0.18)
+            val base = edgeHeight(az) - 0.3
+            // En gran: tre trianglar staplade på varandra, smalare uppåt.
+            for (tier in 0..2) {
+                val bottom = base + height * 0.27 * tier
+                val top = if (tier == 2) base + height else bottom + height * 0.5
+                val halfWidth = width / 2 * (1 - 0.26 * tier)
+                triangle(az - halfWidth, bottom, az + halfWidth, bottom, az, top)
+            }
+            az += width * (0.55 + random.nextDouble() * 0.9) / max(thickness, 0.35)
+        }
+        return createPositionArray(points.toFloatArray()) to points.size / 3
+    }
+
+    /** Lägger till enhetsvektorn (öster, norr, upp) för ett väderstreck och en höjd, i grader. */
+    private fun ArrayList<Float>.addDirection(azimuthDeg: Double, altitudeDeg: Double) {
+        val az = Math.toRadians(azimuthDeg)
+        val alt = Math.toRadians(altitudeDeg)
+        this += (cos(alt) * sin(az)).toFloat()
+        this += (cos(alt) * cos(az)).toFloat()
+        this += sin(alt).toFloat()
+    }
+
+    private fun createPositionArray(data: FloatArray): Int {
+        val vao = createVertexArray(data)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 3 * 4, 0)
+        return vao
+    }
+
+    private fun createVertexArray(data: FloatArray): Int {
+        val ids = IntArray(1)
+        GLES30.glGenVertexArrays(1, ids, 0)
+        val vao = ids[0]
+        GLES30.glBindVertexArray(vao)
+        GLES30.glGenBuffers(1, ids, 0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, ids[0])
+        val buffer: FloatBuffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        buffer.put(data).position(0)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, data.size * 4, buffer, GLES30.GL_STATIC_DRAW)
+        return vao
+    }
+
+    // --- Hjälpfunktioner ---
+
+    private val uniformCache = HashMap<Long, Int>()
+
+    private fun uniform(program: Int, name: String): Int {
+        val key = program.toLong() shl 32 or (name.hashCode().toLong() and 0xFFFFFFFFL)
+        return uniformCache.getOrPut(key) { GLES30.glGetUniformLocation(program, name) }
+    }
+
+    private fun setMatrix(program: Int, name: String, rowMajor: FloatArray) {
+        // transpose = true: våra matriser är radvisa, OpenGL lagrar kolumnvis.
+        GLES30.glUniformMatrix3fv(uniform(program, name), 1, true, rowMajor, 0)
+    }
+
+    private fun buildProgram(vertexSource: String, fragmentSource: String): Int {
+        val program = GLES30.glCreateProgram()
+        GLES30.glAttachShader(program, compile(GLES30.GL_VERTEX_SHADER, vertexSource))
+        GLES30.glAttachShader(program, compile(GLES30.GL_FRAGMENT_SHADER, fragmentSource))
+        GLES30.glLinkProgram(program)
+        val status = IntArray(1)
+        GLES30.glGetProgramiv(program, GLES30.GL_LINK_STATUS, status, 0)
+        check(status[0] == GLES30.GL_TRUE) { "Shader-länkning misslyckades: ${GLES30.glGetProgramInfoLog(program)}" }
+        uniformCache.clear()
+        return program
+    }
+
+    private fun compile(type: Int, source: String): Int {
+        val shader = GLES30.glCreateShader(type)
+        GLES30.glShaderSource(shader, source)
+        GLES30.glCompileShader(shader)
+        val status = IntArray(1)
+        GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, status, 0)
+        check(status[0] == GLES30.GL_TRUE) { "Shader-kompilering misslyckades: ${GLES30.glGetShaderInfoLog(shader)}" }
+        return shader
+    }
+
+    companion object {
+        /** Ljussvagaste stjärnor som någonsin visas (ungefär gränsen för blotta ögat). */
+        const val MAX_LIMIT_MAG = 6.5f // katalogens gräns
+        /**
+         * Ljussvagaste stjärna som visas vid ett visst synfält.
+         *
+         * Medvetet snålt: appen ska visa det man faktiskt lägger märke till på himlen, inte ett
+         * myller av prickar. I normalläget visas stjärnor till magnitud 4,0 (ca 500 på hela himlen,
+         * några tiotal i bild). Zoomar man in kommer fler fram, som mest till magnitud 5,5.
+         * Bara stjärnor med eget namn ritas över huvud taget: allt som syns ska gå att trycka på och
+         * ge ett riktigt svar. Namngivna stjärnor som är hörn i en stjärnbildsfigur visas alltid.
+         */
+        fun limitingMagnitude(fovDeg: Float): Float {
+            val zoomedIn = ((WIDE_FOV - fovDeg) / (WIDE_FOV - NARROW_FOV)).coerceIn(0f, 1f)
+            return WIDE_LIMIT_MAG + (NARROW_LIMIT_MAG - WIDE_LIMIT_MAG) * zoomedIn
+        }
+
+        private const val WIDE_FOV = 50f
+        private const val NARROW_FOV = 18f
+        private const val WIDE_LIMIT_MAG = 4.0f
+        private const val NARROW_LIMIT_MAG = 5.5f
+
+        /** Planeternas storlek på skärmen räknas mot den här fasta ljusstyrkan (oberoende av zoom). */
+        private const val PLANET_SIZE_REFERENCE_MAG = 6.5f
+        /** Himlens färg rakt upp och vid horisonten (röd, grön, blå). */
+        private val ZENITH = floatArrayOf(0.024f, 0.058f, 0.165f)
+        private val HORIZON = floatArrayOf(0.070f, 0.140f, 0.310f)
+        private const val MAX_POINT_SIZE = 512f
+        private val GALAXY_TILT_COS = cos(Math.toRadians(35.0)).toFloat()
+        private val GALAXY_TILT_SIN = sin(Math.toRadians(35.0)).toFloat()
+
+        private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+
+        /** out = a · b för 3×3-matriser (radvisa). */
+        internal fun multiply(a: FloatArray, b: FloatArray, out: FloatArray) {
+            for (row in 0..2) for (col in 0..2) {
+                out[row * 3 + col] = a[row * 3] * b[col] + a[row * 3 + 1] * b[3 + col] + a[row * 3 + 2] * b[6 + col]
+            }
+        }
+
+        /** out = m · v */
+        internal fun rotate(m: FloatArray, v: FloatArray, out: FloatArray) {
+            out[0] = m[0] * v[0] + m[1] * v[1] + m[2] * v[2]
+            out[1] = m[3] * v[0] + m[4] * v[1] + m[5] * v[2]
+            out[2] = m[6] * v[0] + m[7] * v[1] + m[8] * v[2]
+        }
+
+        @Suppress("unused")
+        private fun length(v: FloatArray) = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+    }
+}

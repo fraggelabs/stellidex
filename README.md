@@ -7,7 +7,7 @@ Nuläge: **etapp 0 klar** – projektet bygger, katalogdatan är genererad, appe
 
 ## Öppna projektet i Android Studio
 
-1. Starta Android Studio → **Open** → välj mappen `stjärnhimmel-claude`.
+1. Starta Android Studio → **Open** → välj mappen `stellidex`.
 2. Vänta tills raden "Gradle sync" längst ner är klar (första gången tar det några minuter).
 3. Välj enhet i listan högst upp och tryck på den gröna **Run**-pilen.
 
@@ -56,6 +56,5 @@ Verktyget skriver `stars.bin`, `constellations.bin`, `names_sv.tsv` och `names_e
 
 ## Bra att veta
 
-- **Mappnamnet innehåller "ä".** Android-verktygen stödjer egentligen inte det. Två rader i `gradle.properties` kringgår problemet (förklarat där). Om du får konstiga byggfel: flytta projektet till en mapp utan å/ä/ö.
 - **`applicationId`** i `app/build.gradle.kts` är `com.stellidex.app`. Det går inte att ändra efter första publiceringen i Google Play.
 - Licenser och datakällor: se `LICENSES.md`.

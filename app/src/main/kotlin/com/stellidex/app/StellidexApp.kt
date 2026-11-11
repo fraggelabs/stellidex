@@ -1,0 +1,36 @@
+package com.stellidex.app
+
+import android.app.Application
+import com.stellidex.catalog.CatalogFormat
+import com.stellidex.catalog.Constellation
+import com.stellidex.catalog.StarCatalog
+import com.stellidex.data.LocationRepository
+import com.stellidex.sensors.DeviceOrientationSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/**
+ * Appens gemensamma delar, skapade en gång när appen startar. Skärmarna hämtar det de behöver
+ * härifrån (enkel "beroendeinjektion" för hand, utan ramverk).
+ *
+ * Allt är `by lazy`: inget läses in förrän det faktiskt används.
+ */
+class StellidexApp : Application() {
+
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val stars: StarCatalog by lazy { CatalogFormat.readStars(readAsset("stars.bin")) }
+
+    val constellations: List<Constellation> by lazy { CatalogFormat.readConstellations(readAsset("constellations.bin")) }
+
+    val orientation: DeviceOrientationSource by lazy { DeviceOrientationSource(this) }
+
+    val locations: LocationRepository by lazy { LocationRepository(this, applicationScope) }
+
+    /** Namn på himlaobjekt för ett språk ("sv" ger svenska, allt annat engelska). */
+    fun loadNames(languageCode: String): Map<String, String> =
+        CatalogFormat.readNames(readAsset(if (languageCode == "sv") "names_sv.tsv" else "names_en.tsv"))
+
+    private fun readAsset(name: String): ByteArray = assets.open(name).use { it.readBytes() }
+}
