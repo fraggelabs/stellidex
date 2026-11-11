@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Stellidex</string>
+    <string name="stage0_title">Foundation in place</string>
+    <string name="stage0_sun_altitude">Sun altitude in Stockholm right now: %1$s°</string>
+    <string name="stage0_star_count">Stars in the built-in catalogue: %1$d</string>
+    <string name="stage0_constellation_count">Constellations: %1$d</string>
+</resources>

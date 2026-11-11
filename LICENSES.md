@@ -1,0 +1,37 @@
+# Datakällor och licenser
+
+Den här filen är underlaget för appens Om-skärm och för integritetspolicyn. Uppdatera den varje
+gång en ny datakälla eller ett nytt bibliotek läggs till.
+
+**Status** anger om villkoren är lästa i original (hos källan själv) eller bara via andrahandskällor.
+
+## Används i appen nu (etapp 0)
+
+| Vad | Källa | Licens / villkor | Krav på oss | Status |
+|---|---|---|---|---|
+| Stjärnor (position, ljusstyrka, färg, avstånd) | ESA: *The Hipparcos and Tycho Catalogues* (ESA SP-1200, 1997), hämtad via VizieR (CDS, Strasbourg), katalog I/239 | Fritt att använda med källhänvisning | Ange ESA och CDS/VizieR på Om-skärmen | **Ej läst i original** – CDS webbplats låg nere 2026-11-11. Kontrollera före lansering. |
+| Stjärnbildslinjer | Stellarium, sky culture "western" (`index.json`), Stellarium's team | CC BY-SA ("Text and data: CC BY-SA", versionsnummer anges inte) | Ange upphov + licens. Vår bearbetade fil `constellations.bin` är ett härlett verk och delas under samma licens (koden som läser den berörs inte). | Läst i original (description.md) |
+| Stjärnnamn (engelska/internationella) | IAU Catalog of Star Names (IAU-CSN), IAU Working Group on Star Names | Creative Commons Attribution | Ange IAU som källa | Läst i original (filhuvudet). Obs: filen är från 2022-04-04 – leta efter nyare utgåva före lansering. |
+| Svenska namn | Egen sammanställning i `tools-catalogbuilder/data/names.csv` | Egen | – | 93 av 109 rader väntar på granskning |
+| Astronomiberäkningar | Astronomy Engine, Don Cross | MIT | Ta med copyright-raden + MIT-texten på Om-skärmen | Läst i original (LICENSE) |
+| AndroidX, Compose, Material 3, Navigation 3, Kotlin, kotlinx, OkHttp | Google / JetBrains / Square | Apache 2.0 | Licenslista på Om-skärmen | Standard |
+| Google Play services (plats/riktning), Play Billing | Google | Googles villkor för Play-SDK:er | Deklareras i Play Data safety | Läses i etapp 2–3 |
+
+## Planerade (inte i bruk än – villkoren ska läsas i original när de tas i bruk)
+
+| Vad | Källa | Vad vi vet hittills | Etapp |
+|---|---|---|---|
+| Satellitbanor (ISS, Starlink) | CelesTrak, GP-data i OMM-format | Gratis. Max en hämtning per uppdatering (var 2:e timme); överträdelser kan ge IP-blockering. Starlink-listan bevakas särskilt. | 2 |
+| SGP4-algoritmen | Vallado m.fl., referenskod via CelesTrak | Ingen licens; fri användning med hänvisning | 2 |
+| Molnprognos, Sverige | SMHI öppna data, `snow1g/version/1` | CC BY 4.0, källhänvisning krävs | 3 |
+| Molnprognos, övriga världen | MET Norway, Locationforecast 2.0 | CC BY 4.0, kommersiellt bruk tillåtet. Kräver egen User-Agent med appnamn + kontaktadress. | 3 |
+| Norrsken (Kp-index) | NOAA Space Weather Prediction Center | Amerikansk myndighetsdata (i regel public domain) | 3 |
+| Vintergatsbild | NASA Scientific Visualization Studio, Deep Star Maps | NASA-material (i regel public domain), källhänvisning önskas | 3 |
+| Ortnamn för manuellt platsval | GeoNames | CC BY 4.0 | 1 |
+| Meteorsvärmar | International Meteor Organization (kalenderdata) | Faktauppgifter; ange källa | 3 |
+
+## Valdes bort
+
+- **Open-Meteo** – gratis-API:et får bara användas icke-kommersiellt, och appen har ett köp.
+- **SMHI pmp3g** – API:et stängdes 31 mars 2026 (ersatt av snow1g).
+- **predict4java** (SGP4) – GPL v2, går inte ihop med en stängd app.

@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Stellidex</string>
+    <string name="stage0_title">Grunden är på plats</string>
+    <string name="stage0_sun_altitude">Solens höjd i Stockholm just nu: %1$s°</string>
+    <string name="stage0_star_count">Stjärnor i den inbyggda katalogen: %1$d</string>
+    <string name="stage0_constellation_count">Stjärnbilder: %1$d</string>
+</resources>

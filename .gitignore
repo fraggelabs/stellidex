@@ -1,0 +1,13 @@
+*.iml
+.gradle
+.kotlin
+/local.properties
+/.idea
+.DS_Store
+build/
+/captures
+.externalNativeBuild
+.cxx
+
+# Nedladdade råkataloger (stora). De filtrerade källfilerna i tools-catalogbuilder/data checkas in.
+/tools-catalogbuilder/raw/
