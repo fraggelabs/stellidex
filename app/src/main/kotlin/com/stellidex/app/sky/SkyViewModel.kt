@@ -10,6 +10,7 @@ import com.stellidex.astro.SkyCalculator
 import com.stellidex.astro.SkyFrame
 import com.stellidex.astro.SolarBody
 import com.stellidex.astro.unitVector
+import com.stellidex.catalog.PlaceMatch
 import com.stellidex.data.UserLocation
 import com.stellidex.render.SkyScene
 import com.stellidex.render.SkySprite
@@ -205,7 +206,15 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
         _following.value = camera.followDevice
     }
 
-    suspend fun refreshLocation(): Boolean = app.locations.refreshFromDevice()
+    suspend fun useDeviceLocation(): Boolean = app.locations.useDeviceLocation()
+
+    suspend fun isManualLocation(): Boolean = app.locations.isManual()
+
+    suspend fun searchPlaces(query: String): List<PlaceMatch> = app.locations.searchPlaces(query)
+
+    fun usePlace(match: PlaceMatch) {
+        viewModelScope.launch { app.locations.usePlace(match) }
+    }
 
     fun hasLocationPermission(): Boolean = app.locations.hasPermission()
 

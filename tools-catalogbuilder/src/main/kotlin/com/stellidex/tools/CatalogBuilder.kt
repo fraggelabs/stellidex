@@ -97,7 +97,15 @@ fun main(args: Array<String>) {
     File(assetsDir, "names_en.tsv").writeBytes(CatalogFormat.writeNames(english.toSortedMap()))
     File(assetsDir, "names_sv.tsv").writeBytes(CatalogFormat.writeNames(swedish.toSortedMap()))
 
-    println("Klart: ${stars.size} stjärnor, ${constellationList.size} stjärnbilder, ${english.size} namn")
+    // Orter: bygg om data/places.tsv från GeoNames om råfilerna finns, kopiera sedan till appen.
+    val placesFile = File(dataDir, "places.tsv")
+    if (PlacesBuilder.buildIfRawAvailable(File(dataDir.parentFile, "raw/geonames"), placesFile)) {
+        println("Ortlistan byggd om från GeoNames")
+    }
+    placesFile.copyTo(File(assetsDir, "places.tsv"), overwrite = true)
+    val placeCount = placesFile.useLines { lines -> lines.count { it.isNotEmpty() } }
+
+    println("Klart: ${stars.size} stjärnor, ${constellationList.size} stjärnbilder, ${english.size} namn, $placeCount orter")
     println("Namn att granska: ${nameRows.count { it.status != "ok" }} av ${nameRows.size} rader i names.csv")
     println("Skrivet till: ${assetsDir.absolutePath}")
 }

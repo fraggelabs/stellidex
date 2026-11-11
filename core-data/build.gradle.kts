@@ -19,6 +19,7 @@ android {
 
 dependencies {
     implementation(project(":core-astro"))
+    api(project(":core-catalog"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)

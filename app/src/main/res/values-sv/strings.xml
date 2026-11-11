@@ -23,7 +23,14 @@
     </string-array>
 
     <string name="chip_calibrate">Kalibrera kompassen</string>
-    <string name="chip_default_location">Visar himlen från Stockholm. Använd min plats</string>
+    <string name="chip_default_location">Visar himlen från Stockholm. Välj plats</string>
+
+    <string name="settings_location">Plats</string>
+    <string name="location_device">Använd telefonens plats</string>
+    <string name="location_device_off">Platsåtkomst är avstängd. Tryck för att tillåta.</string>
+    <string name="location_search">Sök ort</string>
+    <string name="location_no_results">Ingen ort matchar \"%1$s\"</string>
+    <string name="location_attribution">Ortnamn från GeoNames</string>
 
     <string name="calibration_title">Kompassen är osäker</string>
     <string name="calibration_body">Rör telefonen i en liggande åtta några gånger, en bit från metall och magneter. Rutan stängs av sig själv när kompassen visar rätt igen.\n\nFortfarande lite fel? Dra i sidled med två fingrar tills kartan stämmer med månen eller en ljus stjärna.</string>

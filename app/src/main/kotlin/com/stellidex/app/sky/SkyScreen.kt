@@ -115,14 +115,16 @@ fun SkyScreen(viewModel: SkyViewModel) {
         }
     }
 
-    // Plats: fråga en gång vid start. Säger användaren nej visas himlen från standardplatsen.
+    // Plats vid start: har användaren valt en ort själv används den. Annars telefonens plats –
+    // vi frågar om behörighet en gång. Säger användaren nej visas himlen från standardplatsen.
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) scope.launch { viewModel.refreshLocation() }
+        if (granted) scope.launch { viewModel.useDeviceLocation() }
     }
     var askedForLocation by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        if (viewModel.isManualLocation()) return@LaunchedEffect
         if (viewModel.hasLocationPermission()) {
-            viewModel.refreshLocation()
+            viewModel.useDeviceLocation()
         } else if (!askedForLocation) {
             askedForLocation = true
             permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -225,13 +227,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 StatusChip(stringResource(R.string.chip_calibrate), R.drawable.ic_compass) { showCalibration = true }
             }
             AnimatedVisibility(visible = location.isDefault, enter = fadeIn(), exit = fadeOut()) {
-                StatusChip(stringResource(R.string.chip_default_location), R.drawable.ic_location) {
-                    if (viewModel.hasLocationPermission()) {
-                        scope.launch { viewModel.refreshLocation() }
-                    } else {
-                        permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                    }
-                }
+                StatusChip(stringResource(R.string.chip_default_location), R.drawable.ic_location) { showSettings = true }
             }
         }
 
@@ -315,7 +311,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
         CalibrationSheet(onDismiss = { showCalibration = false })
     }
     if (showSettings) {
-        SettingsSheet(onDismiss = { showSettings = false })
+        SettingsSheet(viewModel = viewModel, onDismiss = { showSettings = false })
     }
 }
 

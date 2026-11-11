@@ -5,7 +5,7 @@ gång en ny datakälla eller ett nytt bibliotek läggs till.
 
 **Status** anger om villkoren är lästa i original (hos källan själv) eller bara via andrahandskällor.
 
-## Används i appen nu (etapp 0)
+## Används i appen nu
 
 | Vad | Källa | Licens / villkor | Krav på oss | Status |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ gång en ny datakälla eller ett nytt bibliotek läggs till.
 | Svenska namn | Egen sammanställning i `tools-catalogbuilder/data/names.csv` | Egen | – | 93 av 109 rader väntar på granskning |
 | Astronomiberäkningar | Astronomy Engine, Don Cross | MIT | Ta med copyright-raden + MIT-texten på Om-skärmen | Läst i original (LICENSE) |
 | AndroidX, Compose, Material 3, Navigation 3, Kotlin, kotlinx, OkHttp | Google / JetBrains / Square | Apache 2.0 | Licenslista på Om-skärmen | Standard |
+| Ortnamn för manuellt platsval (36 629 orter: alla med minst 15 000 invånare, i Norden från 1 000) | GeoNames (`cities15000`, `cities1000`, `admin1CodesASCII`) | CC BY 4.0 | Ange GeoNames där namnen visas (görs i platsvalet) och på Om-skärmen | Läst i original (readme.txt) |
 | Google Play services (plats/riktning), Play Billing | Google | Googles villkor för Play-SDK:er | Deklareras i Play Data safety | Läses i etapp 2–3 |
 
 ## Planerade (inte i bruk än – villkoren ska läsas i original när de tas i bruk)
@@ -27,7 +28,7 @@ gång en ny datakälla eller ett nytt bibliotek läggs till.
 | Molnprognos, övriga världen | MET Norway, Locationforecast 2.0 | CC BY 4.0, kommersiellt bruk tillåtet. Kräver egen User-Agent med appnamn + kontaktadress. | 3 |
 | Norrsken (Kp-index) | NOAA Space Weather Prediction Center | Amerikansk myndighetsdata (i regel public domain) | 3 |
 | Vintergatsbild | NASA Scientific Visualization Studio, Deep Star Maps | NASA-material (i regel public domain), källhänvisning önskas | 3 |
-| Ortnamn för manuellt platsval | GeoNames | CC BY 4.0 | 1 |
+
 | Meteorsvärmar | International Meteor Organization (kalenderdata) | Faktauppgifter; ange källa | 3 |
 
 ## Valdes bort

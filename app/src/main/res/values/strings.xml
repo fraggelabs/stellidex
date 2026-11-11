@@ -25,7 +25,14 @@
     </string-array>
 
     <string name="chip_calibrate">Calibrate the compass</string>
-    <string name="chip_default_location">Showing the sky from Stockholm. Use my location</string>
+    <string name="chip_default_location">Showing the sky from Stockholm. Choose location</string>
+
+    <string name="settings_location">Location</string>
+    <string name="location_device">Use the phone’s location</string>
+    <string name="location_device_off">Location access is turned off. Tap to allow it.</string>
+    <string name="location_search">Search for a place</string>
+    <string name="location_no_results">No places match \"%1$s\"</string>
+    <string name="location_attribution">Place names from GeoNames</string>
 
     <string name="calibration_title">The compass is unsure</string>
     <string name="calibration_body">Move the phone in a figure of eight a few times, away from metal and magnets. This closes by itself when the compass is accurate again.\n\nStill a little off? Drag sideways with two fingers to line the map up with the Moon or a bright star.</string>
