@@ -10,7 +10,6 @@ import com.stellidex.astro.SkyCalculator
 import com.stellidex.astro.SkyFrame
 import com.stellidex.astro.SolarBody
 import com.stellidex.astro.unitVector
-import com.stellidex.catalog.PlaceMatch
 import com.stellidex.data.Layers
 import com.stellidex.data.UserLocation
 import com.stellidex.render.SkyScene
@@ -220,16 +219,27 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
     suspend fun useDeviceLocation(): Boolean = app.locations.useDeviceLocation()
 
-    suspend fun isManualLocation(): Boolean = app.locations.isManual()
+    suspend fun prefersApproximateLocation(): Boolean = app.locations.prefersApproximate()
 
-    suspend fun searchPlaces(query: String): List<PlaceMatch> = app.locations.searchPlaces(query)
-
-    fun usePlace(match: PlaceMatch) {
-        viewModelScope.launch { app.locations.usePlace(match) }
+    fun useApproximateLocation() {
+        viewModelScope.launch { app.locations.useApproximateLocation() }
     }
 
     fun hasLocationPermission(): Boolean = app.locations.hasPermission()
 
+    /**
+     * Faktan i faktarutan, i samma ordning för allt av samma slag:
+     *  - Planet: avstånd, ljusets resa hit, diameter, massa, dygn, varv runt solen, månar,
+     *    medeltemperatur, ljusstyrka, upp- och nedgång.
+     *  - Solen: avstånd, ljusets resa hit, diameter, massa, ålder, temperatur, ljusstyrka, upp/ned.
+     *  - Månen: avstånd, ljusets resa hit, belyst, nästa fullmåne, diameter, massa, varv runt
+     *    jorden, temperatur, ljusstyrka, upp/ned.
+     *  - Stjärna: avstånd, stjärntyp, ljusstyrka, plats bland de ljusaste, upp/ned.
+     *  - Galax: avstånd, ljusstyrka, upp/ned.
+     *  - Stjärnbild: ljusaste stjärna (det latinska namnet står under rubriken).
+     * Ljusets resa visas bara inom solsystemet, där den mäts i sekunder och minuter. För stjärnor
+     * och galaxer är avståndet redan i ljusår och säger samma sak.
+     */
     private fun describe(obj: SkyObject): ObjectDetails? {
         val frame = frame ?: return null
         val riseSetFacts = riseSetFacts()
@@ -245,12 +255,9 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                 // Katalogen är sorterad ljusast först, så platsen i listan är stjärnans rang.
                 val rank = i + 1
                 val facts = buildList {
-                    if (!lightYears.isNaN()) {
-                        add(Fact(FactLabel.DISTANCE, FactValue.LightYears(lightYears)))
-                        add(Fact(FactLabel.LIGHT_TRAVEL, lightLeft(lightYears)))
-                    }
-                    add(Fact(FactLabel.BRIGHTNESS, FactValue.Magnitude(stars.magnitude[i].toDouble())))
+                    if (!lightYears.isNaN()) add(Fact(FactLabel.DISTANCE, FactValue.LightYears(lightYears)))
                     if (type != null) add(Fact(FactLabel.STAR_TYPE, FactValue.SpectralType(type)))
+                    add(Fact(FactLabel.BRIGHTNESS, FactValue.Magnitude(stars.magnitude[i].toDouble())))
                     if (rank <= 100) add(Fact(FactLabel.BRIGHTNESS_RANK, FactValue.BrightnessRank(rank)))
                     addAll(riseSetFacts)
                 }
@@ -356,7 +363,6 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                     direction = floatVector(Andromeda.RA_DEG, Andromeda.DEC_DEG),
                     facts = buildList {
                         add(Fact(FactLabel.DISTANCE, FactValue.MillionLightYears(Andromeda.DISTANCE_MILLION_LY)))
-                        add(Fact(FactLabel.LIGHT_TRAVEL, FactValue.LightYearsAgo(Andromeda.DISTANCE_MILLION_LY * 1e6)))
                         add(Fact(FactLabel.BRIGHTNESS, FactValue.Magnitude(Andromeda.MAGNITUDE)))
                         addAll(riseSetFacts)
                     },
@@ -388,12 +394,6 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
             SkyObject.AndromedaGalaxy -> frame.horizontal(Andromeda.RA_DEG, Andromeda.DEC_DEG).altitudeDeg
             is SkyObject.ConstellationFigure -> null
         }
-    }
-
-    /** "Ljuset lämnade stjärnan år 1983" för närliggande stjärnor, annars "för X år sedan". */
-    private fun lightLeft(lightYears: Double): FactValue {
-        val year = java.time.Year.now().value - lightYears.roundToInt()
-        return if (lightYears < 1500) FactValue.LightLeftInYear(year) else FactValue.LightYearsAgo(lightYears)
     }
 
     /** Korta dygn visas i timmar, långa i jorddygn. */

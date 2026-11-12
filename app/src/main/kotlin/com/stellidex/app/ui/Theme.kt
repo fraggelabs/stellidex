@@ -142,16 +142,25 @@ object SkyLabelStyles {
     val ConstellationLit = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 19.sp, letterSpacing = 0.4.sp)
     val Star = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(600), fontSize = 12.sp)
     val Wanderer = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 16.sp)
+
+    /** Det man tryckt på: namnet blir stort, så att det syns vad som är valt. */
+    val Selected = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 22.sp)
     val Cardinal = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 15.sp)
     val CardinalMinor = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 12.sp)
 }
 
 /** Rörelser. Jelly svänger lite mer än vanliga Expressive-fjädrar: tryck ihop, studsa tillbaka. */
 object SkyMotion {
+    /** Något som sväller ut ur sin knapp (filterpanelen, inställningssidan): rapp, med en svikt förbi. */
+    fun <T> pop() = spring<T>(dampingRatio = 0.62f, stiffness = 620f)
+
+    /** Samma sak på väg tillbaka in i knappen: utan svikt. */
+    fun <T> popClose() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1000f)
+
     /** Gelé som svänger: när en yta trycks ihop eller sväller ut. */
-    fun <T> wobble() = spring<T>(dampingRatio = 0.42f, stiffness = Spring.StiffnessMediumLow)
-    fun <T> bouncy() = spring<T>(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
-    fun <T> settle() = spring<T>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+    fun <T> wobble() = spring<T>(dampingRatio = 0.42f, stiffness = 600f)
+    fun <T> bouncy() = spring<T>(dampingRatio = 0.62f, stiffness = 600f)
+    fun <T> settle() = spring<T>(dampingRatio = 0.85f, stiffness = 600f)
 }
 
 /** Rundning efter roll – inte samma radie överallt. */
@@ -178,6 +187,8 @@ fun StellidexTheme(content: @Composable () -> Unit) {
         motionScheme = MotionScheme.expressive(),
         typography = SkyTypography,
         shapes = MaterialShapes,
-        content = content,
-    )
+    ) {
+        // Inga grå Android-markeringar (ripple) någonstans i appen: allt man trycker på svarar som gelé.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null, content = content)
+    }
 }

@@ -44,6 +44,16 @@ class FrameCamera(
     fun projectWorld(x: Float, y: Float, z: Float, out: FloatArray): Boolean =
         project(worldToEye, x, y, z, out)
 
+    /**
+     * Åt vilket håll på skärmen en riktning ligger, även när den är bakom oss: (höger, nedåt) i
+     * skärmens riktning, inte normerad. (0, 0) betyder rakt fram eller rakt bakom.
+     */
+    fun screenDirectionEquatorial(x: Float, y: Float, z: Float, out: FloatArray) {
+        val m = equatorialToEye
+        out[0] = m[0] * x + m[1] * y + m[2] * z
+        out[1] = -(m[3] * x + m[4] * y + m[5] * z)
+    }
+
     /** true om en riktning (stjärnkatalogens koordinater) ligger under horisonten. */
     fun isBelowHorizon(x: Float, y: Float, z: Float): Boolean =
         upInEquatorial[0] * x + upInEquatorial[1] * y + upInEquatorial[2] * z < 0f

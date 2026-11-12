@@ -6,7 +6,6 @@ import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +20,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,7 +40,8 @@ import kotlin.math.sqrt
  * - Månen visar sin verkliga fas just nu och vänder alltid samma sida mot oss.
  * - Planeterna belyses från rätt vinkel (Venus kan vara en skära) och lutar som de gör.
  * - Saturnus ringar lutar som de faktiskt gör sett från jorden just nu, och planeten kastar skugga på dem.
- * - Dra med fingret för att snurra och tippa klotet.
+ * - Klotet snurrar av sig självt och går inte att vrida med fingret: arket ska kunna dras och
+ *   stängas var man än tar tag i det.
  */
 @Composable
 fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Modifier = Modifier) {
@@ -59,16 +58,15 @@ fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Mod
     }
 
     val shader = remember { RuntimeShader(GLOBE_SHADER) }
+    val glow = remember { GlowShader() }
     val emptyRings = remember { Bitmap.createBitmap(4, 1, Bitmap.Config.ARGB_8888) }
 
-    // Tid för den automatiska rotationen, och fingrets egna vridning ovanpå.
+    // Tid för den automatiska rotationen.
     var time by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }
         while (true) withFrameNanos { time = it - start }
     }
-    var dragSpin by remember(body) { mutableFloatStateOf(0f) }
-    var dragPitch by remember(body) { mutableFloatStateOf(0f) }
 
     val facts = SolarSystemFacts.facts.getValue(body)
     val tilt = Math.toRadians(facts.axialTiltDeg).toFloat()
@@ -81,17 +79,7 @@ fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Mod
         else -> SkyColors.Wanderer
     }
 
-    Canvas(
-        modifier
-            .semantics { contentDescription = description }
-            .pointerInput(body) {
-                detectDragGestures { change, amount ->
-                    change.consume()
-                    dragSpin += amount.x / size.width * 4f
-                    dragPitch = (dragPitch + amount.y / size.height * 2.5f).coerceIn(-1.2f, 1.2f)
-                }
-            },
-    ) {
+    Canvas(modifier.semantics { contentDescription = description }) {
         val bitmap = surface ?: return@Canvas
         val hasRings = body == SolarBody.SATURN && rings != null
         val minSide = minOf(size.width, size.height)
@@ -100,17 +88,9 @@ fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Mod
 
         // Glöd bakom klotet. Solen lyser kraftigt, övriga bara svagt.
         val glowRadius = radius * if (body == SolarBody.SUN) 2.6f else 1.7f
-        drawCircle(
-            Brush.radialGradient(
-                0f to glowColor.copy(alpha = if (body == SolarBody.SUN) 0.55f else 0.18f),
-                0.45f to glowColor.copy(alpha = if (body == SolarBody.SUN) 0.18f else 0.05f),
-                1f to Color.Transparent,
-                center = center,
-                radius = glowRadius,
-            ),
-            glowRadius,
-            center,
-        )
+        // Med dithering, så att skenet inte får ringar.
+        val sun = body == SolarBody.SUN
+        drawCircle(glow.brush(center, glowRadius, glowColor, inner = if (sun) 0.55f else 0.18f, middle = if (sun) 0.18f else 0.05f, middleAt = 0.45f), glowRadius, center)
 
         // En automatisk varv per 40 sekunder; månen står still (vi ser alltid samma sida).
         val autoSpin = if (body == SolarBody.MOON) 0f else (time / 1e9f) * (2f * PI.toFloat() / 40f)
@@ -121,9 +101,9 @@ fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Mod
         shader.setFloatUniform("ringSize", ringBitmap.width.toFloat(), ringBitmap.height.toFloat())
         shader.setFloatUniform("center", center.x, center.y)
         shader.setFloatUniform("radius", radius)
-        shader.setFloatUniform("spin", autoSpin + dragSpin)
+        shader.setFloatUniform("spin", autoSpin)
         shader.setFloatUniform("tilt", tilt)
-        shader.setFloatUniform("pitch", basePitch + dragPitch)
+        shader.setFloatUniform("pitch", basePitch)
         shader.setFloatUniform("light", light[0], light[1], light[2])
         shader.setFloatUniform("kind", if (body == SolarBody.SUN) 1f else 0f)
         shader.setFloatUniform("hasRings", if (hasRings) 1f else 0f)

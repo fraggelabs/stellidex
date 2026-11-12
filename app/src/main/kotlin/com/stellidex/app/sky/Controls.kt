@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,20 +56,21 @@ fun JellyButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
-    merged: Boolean = false,
+    merged: Float = 0f,
     size: Dp = 52.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val tint by animateColorAsState(if (active || merged) SkyColors.Aurora else SkyColors.OnSurfaceVariant, label = "ikon")
+    val tint by animateColorAsState(if (active || merged > 0.5f) SkyColors.Aurora else SkyColors.OnSurfaceVariant, label = "ikon")
     Box(
         modifier
             .size(size)
             .jellyPress(interaction)
-            .then(if (merged) Modifier else Modifier.jelly(CircleShape, elevation = 10.dp))
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
+        // Knappens egen gelé tonas bort medan den är en del av en panel (se PopoutState.mergeAmount).
+        Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - merged }.jelly(CircleShape, elevation = 10.dp))
         Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
     }
 }
@@ -101,7 +104,8 @@ fun CompassButton(headingDeg: Float, word: String, following: Boolean, descripti
             Icon(painterResource(R.drawable.ic_my_direction), contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
         }
         Text(word, fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
-        Text("${headingDeg.toInt()}°", fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(600), color = SkyColors.Muted)
+        // Graderna ljusa nog att läsas mot både den gröna och den violetta knappen, men svagare än ordet.
+        Text("${headingDeg.toInt()}°", fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface.copy(alpha = 0.78f))
     }
 }
 
@@ -121,7 +125,7 @@ fun JellySwitch(checked: Boolean, modifier: Modifier = Modifier) {
             Modifier
                 .offset(x = thumbX)
                 .size(28.dp)
-                .jelly(CircleShape, top = Color(0xFFF4F2FF), bottom = Color(0xFFC9C5F5), elevation = 4.dp),
+                .jelly(CircleShape, top = Color(0xFFF4F2FF), bottom = Color(0xFFC9C5F5), elevation = 4.dp, sheen = false),
         )
     }
 }
@@ -133,6 +137,7 @@ fun JellyToggleRow(icon: Int, label: String, checked: Boolean, onToggle: () -> U
     val tint by animateColorAsState(if (checked) SkyColors.Aurora else SkyColors.Muted, label = "ikon")
     Row(
         Modifier
+            .jellyPress(interaction, strength = 0.3f)
             .toggleable(value = checked, interactionSource = interaction, indication = null, role = Role.Switch, onValueChange = { onToggle() })
             .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -140,25 +145,30 @@ fun JellyToggleRow(icon: Int, label: String, checked: Boolean, onToggle: () -> U
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Text(label, fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface, modifier = Modifier.weight(1f))
-        JellySwitch(checked)
+        // Raden trycks bara lite; strömbrytaren gungar tydligt.
+        JellySwitch(checked, Modifier.jellyPress(interaction, strength = 1.4f))
     }
 }
 
 /** Liten statusrad i gelé (kalibrera kompassen, välj plats). */
 @Composable
-fun StatusPill(text: String, icon: Int, onClick: () -> Unit, modifier: Modifier = Modifier, merged: Boolean = false) {
+fun StatusPill(text: String, icon: Int, onClick: () -> Unit, modifier: Modifier = Modifier, merged: Float = 0f) {
     val interaction = remember { MutableInteractionSource() }
-    Row(
+    Box(
         modifier
             .height(40.dp)
             .jellyPress(interaction)
-            .then(if (merged) Modifier else Modifier.jelly(RoundedCornerShape(20.dp), elevation = 6.dp))
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(start = 12.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = SkyColors.Aurora, modifier = Modifier.size(20.dp))
-        Text(text, fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface, maxLines = 1)
+        // Egen gelé som tonas bort medan pillret är en del av en panel (se PopoutState.mergeAmount).
+        Box(Modifier.matchParentSize().graphicsLayer { alpha = 1f - merged }.jelly(RoundedCornerShape(20.dp), elevation = 6.dp))
+        Row(
+            Modifier.fillMaxHeight().padding(start = 12.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = SkyColors.Aurora, modifier = Modifier.size(20.dp))
+            Text(text, fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface, maxLines = 1)
+        }
     }
 }

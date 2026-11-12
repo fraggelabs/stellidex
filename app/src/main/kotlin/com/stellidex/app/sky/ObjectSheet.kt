@@ -1,5 +1,7 @@
 package com.stellidex.app.sky
 
+import androidx.compose.runtime.remember
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -74,7 +76,8 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
     Column(
         Modifier
             .fillMaxWidth()
-            .jelly(RoundedCornerShape(topStart = SkyShapes.Sheet, topEnd = SkyShapes.Sheet), elevation = 0.dp)
+            // Samma gelé som panelerna, med den violetta skuggan (arket ligger högst av allt).
+            .jelly(RoundedCornerShape(topStart = SkyShapes.Sheet, topEnd = SkyShapes.Sheet), elevation = 24.dp)
             .verticalScroll(rememberScrollState()),
     ) {
         // Den korta delen: det man ser innan man drar upp arket.
@@ -86,14 +89,19 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally).padding(end = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(SkyColors.Constellation.copy(alpha = 0.35f)))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Etiketten får all plats utom stängknappen (inte bara halva raden), annars klipps
+            // stjärnbildens namn bort ("Planet i").
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 ObjectChip(details, Modifier.weight(1f, fill = false))
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close), tint = SkyColors.OnSurfaceVariant)
-                }
+                // Samma runda gelé-knapp som i hörnen, lite mindre.
+                JellyButton(R.drawable.ic_close, stringResource(R.string.close), onClick = onClose, size = 42.dp)
             }
             Text(details.title, style = SkyType.Hero, color = SkyColors.OnSurface, modifier = Modifier.padding(end = 12.dp))
+            // Det latinska namnet hör till namnet, inte till faktan: en lugn rad direkt under rubriken
+            // (som egen faktaruta såg det ut som en knapp).
+            latinName(details)?.let { latin ->
+                Text(latin, fontFamily = Nunito, fontSize = 17.sp, fontWeight = FontWeight(600), color = SkyColors.Muted, modifier = Modifier.padding(top = 0.dp, end = 12.dp))
+            }
             val text = description(details)
             if (text.isNotEmpty()) {
                 Text(text, fontFamily = Nunito, fontSize = 16.sp, lineHeight = 24.sp, color = SkyColors.OnSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
@@ -104,18 +112,10 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
         // Resten, som kommer fram när man drar upp arket.
         Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
             ObjectPicture(details, Modifier.fillMaxSize())
-            if (details.obj is SkyObject.Body) {
-                Text(
-                    stringResource(R.string.globe_hint),
-                    fontFamily = Nunito,
-                    fontSize = 13.sp,
-                    color = SkyColors.Muted,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
-                )
-            }
         }
-        if (details.facts.isNotEmpty()) {
-            Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) { FactList(details.facts) }
+        val facts = details.facts.filter { it.label != FactLabel.LATIN_NAME }
+        if (facts.isNotEmpty()) {
+            Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) { FactList(facts) }
         }
         Spacer(Modifier.height(16.dp))
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -128,35 +128,62 @@ fun ObjectChip(details: ObjectDetails, modifier: Modifier = Modifier) {
     val dot = if (details.kind in setOf(ObjectKind.PLANET, ObjectKind.SUN, ObjectKind.MOON)) SkyColors.Wanderer else SkyColors.Constellation
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(SkyShapes.Chip))
-            .background(SkyColors.Chip)
+            // Ett litet upphöjt gelé-piller, som förslagen i sökpanelen.
+            .jelly(RoundedCornerShape(SkyShapes.Chip), top = Color(0xFF5354A0), bottom = SkyColors.Chip, elevation = 3.dp, sheen = false)
             .height(32.dp)
             .padding(start = 12.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-        Text(chipText(details), fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SkyColors.OnChip, maxLines = 1)
+        Text(chipText(details), fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SkyColors.OnChip, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
+
+/** Stjärnbildens latinska namn (t.ex. "Ursa Major"), om det skiljer sig från rubriken. */
+private fun latinName(details: ObjectDetails): String? =
+    (details.facts.firstOrNull { it.label == FactLabel.LATIN_NAME }?.value as? FactValue.Text)?.text
 
 /** Faktarader i en ljusare panel, rubrik till vänster och värde till höger. */
 @Composable
 private fun FactList(facts: List<Fact>) {
+    // En ensam rad i en egen gelé-ruta ser ut som en knapp; den står i stället direkt på arket.
+    val boxed = facts.size > 1
     Column(
         Modifier
             .fillMaxWidth()
-            .jelly(RoundedCornerShape(SkyShapes.Inner), top = SkyColors.JellyInnerTop, bottom = SkyColors.JellyInnerBottom, elevation = 6.dp)
-            .padding(horizontal = 16.dp),
+            .then(
+                if (boxed) {
+                    Modifier.jelly(RoundedCornerShape(SkyShapes.Inner), top = SkyColors.JellyInnerTop, bottom = SkyColors.JellyInnerBottom, elevation = 6.dp, sheen = false)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = if (boxed) 16.dp else 4.dp),
     ) {
         facts.forEachIndexed { index, fact ->
+            // En tunn linje mellan raderna, så att ögat hittar vilket värde som hör till vilken rubrik.
+            if (index > 0 && boxed) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(SkyColors.OnSurface.copy(alpha = 0.09f)))
+            }
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                Modifier.fillMaxWidth().padding(vertical = 13.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(factLabel(fact.label), fontFamily = Nunito, fontSize = 15.sp, color = SkyColors.Muted, modifier = Modifier.weight(0.9f))
-                Text(factValue(fact.value), fontFamily = Nunito, fontSize = 15.sp, color = SkyColors.OnSurface, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
+                // Rubriken bryts aldrig: den står på en rad och tar den plats den behöver. Det är
+                // svaret som får byta rad (mellan ord) och krympa lite om det är långt.
+                Text(factLabel(fact.label), fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(600), color = SkyColors.Muted, maxLines = 1, softWrap = false)
+                Text(
+                    factValue(fact.value),
+                    fontFamily = Nunito,
+                    fontWeight = FontWeight(700),
+                    color = SkyColors.OnSurface,
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 16.sp, stepSize = 0.5.sp),
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
@@ -184,11 +211,13 @@ private fun StarPicture(bv: Float, modifier: Modifier) {
         label = "fas",
     )
     val color = starColorFor(bv)
+    val glow = remember { com.stellidex.app.ui.GlowShader() }
     Canvas(modifier) {
         val c = Offset(size.width / 2f, size.height / 2f)
         val flicker = 0.92f + 0.08f * sin(twinkle * 2f * PI.toFloat()) * sin(twinkle * 6f * PI.toFloat())
         val halo = 120.dp.toPx() * flicker
-        drawCircle(Brush.radialGradient(0f to color.copy(alpha = 0.55f), 0.25f to color.copy(alpha = 0.16f), 1f to Color.Transparent, center = c, radius = halo), halo, c)
+        // Skenet med dithering, så att det inte får ringar.
+        drawCircle(glow.brush(c, halo, color, inner = 0.55f, middle = 0.16f, middleAt = 0.25f), halo, c)
         // Fyra tunna strålar, som när man ser en ljus stjärna genom ett objektiv.
         for (angle in listOf(0f, 90f)) {
             rotate(angle, c) {
@@ -206,11 +235,12 @@ private fun StarPicture(bv: Float, modifier: Modifier) {
 /** Andromedagalaxen: en avlång, mjuk dimfläck med ljusare kärna. */
 @Composable
 private fun GalaxyPicture(modifier: Modifier) {
+    val glow = remember { com.stellidex.app.ui.GlowShader() }
     Canvas(modifier) {
         val c = Offset(size.width / 2f, size.height / 2f)
         rotate(-35f, c) {
             scale(1f, 0.32f, c) {
-                drawCircle(Brush.radialGradient(0f to Color(0x99DCE3FF), 0.3f to Color(0x40AFC2F0), 1f to Color.Transparent, center = c, radius = 130.dp.toPx()), 130.dp.toPx(), c)
+                drawCircle(glow.brush(c, 130.dp.toPx(), Color(0xFFD4DCFC), inner = 0.6f, middle = 0.25f, middleAt = 0.3f), 130.dp.toPx(), c)
             }
         }
         drawCircle(Brush.radialGradient(0f to Color(0xFFFFF3DC), 1f to Color.Transparent, center = c, radius = 16.dp.toPx()), 16.dp.toPx(), c)

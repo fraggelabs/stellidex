@@ -13,15 +13,17 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import com.stellidex.app.settings.SettingsScreen
 import com.stellidex.app.sky.SkyScreen
 import com.stellidex.app.sky.SkyViewModel
 import com.stellidex.app.ui.StellidexTheme
 
-/** Appens sidor. Navigation 3: en lista över öppna sidor, den sista är den som syns. */
+/**
+ * Appens sidor. Navigation 3: en lista över öppna sidor, den sista är den som syns.
+ * Just nu finns bara himlen – inställningar och filter är paneler som fälls ut ur sina knappar.
+ * Fotografläget blir en egen sida här.
+ */
 private sealed interface Page {
     data object Sky : Page
-    data object Settings : Page
 }
 
 class MainActivity : ComponentActivity() {
@@ -45,8 +47,7 @@ class MainActivity : ComponentActivity() {
                     backStack = pages,
                     onBack = { if (pages.size > 1) pages.removeAt(pages.lastIndex) },
                     entryProvider = entryProvider {
-                        entry<Page.Sky> { SkyScreen(skyViewModel, onOpenSettings = { pages.add(Page.Settings) }) }
-                        entry<Page.Settings> { SettingsScreen(skyViewModel, onBack = { pages.removeAt(pages.lastIndex) }) }
+                        entry<Page.Sky> { SkyScreen(skyViewModel) }
                     },
                 )
             }

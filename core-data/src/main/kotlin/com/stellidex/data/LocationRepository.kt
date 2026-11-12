@@ -13,7 +13,6 @@ import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.Task
 import com.stellidex.astro.GeoLocation
 import com.stellidex.catalog.PlaceIndex
-import com.stellidex.catalog.PlaceMatch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,41 +20,39 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.TimeZone
 import kotlin.coroutines.resume
-
 
 /** Var platsen kommer ifrån. */
 enum class LocationSource {
-    /** Vi vet inte var användaren är och visar himlen från standardplatsen. */
-    DEFAULT,
+    /** Ungefärlig plats: den största orten i telefonens tidszon (t.ex. Stockholm för Europe/Stockholm). */
+    APPROXIMATE,
 
     /** Telefonens plats (GPS/nätverk). */
     DEVICE,
-
-    /** En ort som användaren har valt själv. */
-    MANUAL,
 }
 
 /**
- * @param placeName ortens namn när användaren valt en ort själv, annars null
+ * @param placeName ortens namn för en ungefärlig plats, annars null
  */
 data class UserLocation(val geo: GeoLocation, val source: LocationSource, val placeName: String? = null) {
-    val isDefault: Boolean get() = source == LocationSource.DEFAULT
+    val isApproximate: Boolean get() = source == LocationSource.APPROXIMATE
 }
 
 /**
- * Håller reda på var användaren är: telefonens plats, eller en ort man valt själv.
+ * Håller reda på var användaren är: telefonens plats om man tillåter det, annars en ungefärlig plats.
  *
  * Bara UNGEFÄRLIG plats begärs (någon kilometers noggrannhet) – det räcker gott för stjärnhimlen.
- * Valet och senaste platsen sparas på enheten så att appen kan rita direkt vid nästa start.
- * Platsen lämnar aldrig enheten härifrån; ortsökningen sker helt offline.
+ *
+ * Utan platsbehörighet gissar appen utifrån telefonens tidszon och slår upp orten i den inbyggda
+ * ortlistan. Det sker helt på enheten: ingen IP-adress eller annat skickas någonstans. Felet blir
+ * ofta några hundra kilometer, vilket flyttar himlen några grader – nog för att hitta rätt, och
+ * appen säger till att platsen är ungefärlig.
  */
 class LocationRepository(private val context: Context, scope: CoroutineScope) {
 
-    private val _location = MutableStateFlow(UserLocation(DEFAULT_LOCATION, LocationSource.DEFAULT))
+    private val _location = MutableStateFlow(UserLocation(DEFAULT_LOCATION, LocationSource.APPROXIMATE, DEFAULT_NAME))
     val location: StateFlow<UserLocation> = _location
 
     /** Blir klar när sparade inställningar har lästs in. */
@@ -66,13 +63,10 @@ class LocationRepository(private val context: Context, scope: CoroutineScope) {
             val saved = context.settingsStore.data.first()
             val lat = saved[KEY_LATITUDE]
             val lon = saved[KEY_LONGITUDE]
-            if (lat != null && lon != null && _location.value.isDefault) {
-                val manual = saved[KEY_MODE] == MODE_MANUAL
-                _location.value = UserLocation(
-                    geo = GeoLocation(lat, lon),
-                    source = if (manual) LocationSource.MANUAL else LocationSource.DEVICE,
-                    placeName = if (manual) saved[KEY_PLACE_NAME] else null,
-                )
+            if (lat != null && lon != null && saved[KEY_MODE] == MODE_DEVICE) {
+                _location.value = UserLocation(GeoLocation(lat, lon), LocationSource.DEVICE)
+            } else {
+                approximate()?.let { if (_location.value.isApproximate) _location.value = it }
             }
             loaded.complete(Unit)
         }
@@ -81,15 +75,14 @@ class LocationRepository(private val context: Context, scope: CoroutineScope) {
     fun hasPermission(): Boolean =
         context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** true om användaren har valt en ort själv – då ska telefonens plats inte skriva över den. */
-    suspend fun isManual(): Boolean {
+    /** true om användaren valt bort telefonens plats i inställningarna – då frågar appen inte igen. */
+    suspend fun prefersApproximate(): Boolean {
         loaded.await()
-        return _location.value.source == LocationSource.MANUAL
+        return context.settingsStore.data.first()[KEY_MODE] == MODE_APPROXIMATE
     }
 
     /**
-     * Hämtar platsen från enheten och börjar följa den (slutar använda en vald ort).
-     * Kräver att användaren har gett behörighet.
+     * Hämtar platsen från enheten och börjar följa den. Kräver att användaren har gett behörighet.
      * @return true om en plats hittades
      */
     @SuppressLint("MissingPermission")
@@ -107,34 +100,34 @@ class LocationRepository(private val context: Context, scope: CoroutineScope) {
             it[KEY_MODE] = MODE_DEVICE
             it[KEY_LATITUDE] = found.latitude
             it[KEY_LONGITUDE] = found.longitude
-            it.remove(KEY_PLACE_NAME)
         }
         return true
     }
 
-    /** Använd en ort som användaren valt i sökningen. */
-    suspend fun usePlace(match: PlaceMatch) {
-        val place = match.place
-        _location.value = UserLocation(GeoLocation(place.latitudeDeg, place.longitudeDeg), LocationSource.MANUAL, match.displayName)
+    /** Sluta använda telefonens plats och gå på tidszonen i stället. */
+    suspend fun useApproximateLocation() {
+        loaded.await()
+        _location.value = approximate() ?: UserLocation(DEFAULT_LOCATION, LocationSource.APPROXIMATE, DEFAULT_NAME)
         context.settingsStore.edit {
-            it[KEY_MODE] = MODE_MANUAL
-            it[KEY_LATITUDE] = place.latitudeDeg
-            it[KEY_LONGITUDE] = place.longitudeDeg
-            it[KEY_PLACE_NAME] = match.displayName
+            it[KEY_MODE] = MODE_APPROXIMATE
+            it.remove(KEY_LATITUDE)
+            it.remove(KEY_LONGITUDE)
         }
     }
 
-    // --- Ortsökning ---
-
-    private val placesLock = Mutex()
-    private var places: PlaceIndex? = null
-
-    /** Söker bland orterna. Listan läses in första gången man söker (inte vid appstart). */
-    suspend fun searchPlaces(query: String): List<PlaceMatch> = withContext(Dispatchers.Default) {
-        val index = placesLock.withLock {
-            places ?: PlaceIndex.parse(context.assets.open("places.tsv").use { it.readBytes() }).also { places = it }
-        }
-        index.search(query)
+    /**
+     * Den ort tidszonen är uppkallad efter, t.ex. "America/New_York" → New York. Hittas den inte i
+     * ortlistan blir det null (och appen stannar på Stockholm).
+     */
+    private suspend fun approximate(): UserLocation? = withContext(Dispatchers.Default) {
+        val city = TimeZone.getDefault().id.substringAfterLast('/').replace('_', ' ')
+        if (city.isBlank()) return@withContext null
+        val index = runCatching { PlaceIndex.parse(context.assets.open("places.tsv").use { it.readBytes() }) }.getOrNull()
+            ?: return@withContext null
+        val wanted = PlaceIndex.normalizeForSearch(city)
+        val match = index.search(city, limit = 10).firstOrNull { PlaceIndex.normalizeForSearch(it.place.name) == wanted }
+            ?: return@withContext null
+        UserLocation(GeoLocation(match.place.latitudeDeg, match.place.longitudeDeg), LocationSource.APPROXIMATE, match.place.name)
     }
 
     private suspend fun Task<Location>.awaitOrNull(): Location? = suspendCancellableCoroutine { continuation ->
@@ -144,13 +137,13 @@ class LocationRepository(private val context: Context, scope: CoroutineScope) {
     }
 
     companion object {
-        /** Stockholm – används tills vi vet var användaren är. */
+        /** Stockholm – används tills vi vet mer. */
         val DEFAULT_LOCATION = GeoLocation(latitudeDeg = 59.3293, longitudeDeg = 18.0686)
+        const val DEFAULT_NAME = "Stockholm"
         private val KEY_LATITUDE = doublePreferencesKey("latitude")
         private val KEY_LONGITUDE = doublePreferencesKey("longitude")
         private val KEY_MODE = stringPreferencesKey("location_mode")
-        private val KEY_PLACE_NAME = stringPreferencesKey("place_name")
         private const val MODE_DEVICE = "device"
-        private const val MODE_MANUAL = "manual"
+        private const val MODE_APPROXIMATE = "approximate"
     }
 }

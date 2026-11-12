@@ -1,5 +1,22 @@
 package com.stellidex.app.sky
 
+import androidx.compose.ui.graphics.graphicsLayer
+
+import kotlinx.coroutines.delay
+
+import kotlinx.coroutines.flow.collectLatest
+
+import androidx.compose.animation.core.spring
+
+import androidx.compose.animation.core.Animatable
+
+import androidx.compose.foundation.layout.systemBarsPadding
+
+import androidx.compose.runtime.derivedStateOf
+import com.stellidex.app.settings.SettingsPanelContent
+import com.stellidex.app.ui.SkyColors
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +36,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,14 +93,15 @@ import kotlin.math.roundToInt
 /**
  * Appens huvudskärm: himlen kant-i-kant med några få runda knappar i hörnen, som i Google Maps.
  *
- *  - Uppe till vänster: kompassen (vart man tittar). Uppe till höger: filter och meny.
- *  - Nere till höger: följ telefonen.
+ *  - Uppe till vänster: kompassen (vart man tittar, och följ telefonen). Uppe till höger: sök.
+ *  - Nere till vänster: inställningar. Nere till höger: filter.
+ *  - Snabbåtgärderna fälls ut som gelé ur sina knappar (se [JellyPopout]).
  *  - Stjärnbilden mitt i bild tonas upp mjukt medan man rör telefonen.
  *  - Trycker man på något glider ett ark upp med det viktigaste; drar man arket uppåt kommer all fakta.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
+fun SkyScreen(viewModel: SkyViewModel) {
     val density = LocalDensity.current
     val view = LocalView.current
     val haptics = LocalHapticFeedback.current
@@ -128,14 +147,14 @@ fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
         }
     }
 
-    // Plats vid start: har användaren valt en ort själv används den. Annars telefonens plats –
-    // vi frågar om behörighet en gång. Säger användaren nej visas himlen från standardplatsen.
+    // Plats vid start: telefonens plats – vi frågar om behörighet en gång. Säger användaren nej, eller
+    // har valt bort den i inställningarna, visas himlen från en ungefärlig plats (tidszonen).
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) scope.launch { viewModel.useDeviceLocation() }
     }
     var askedForLocation by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (viewModel.isManualLocation()) return@LaunchedEffect
+        if (viewModel.prefersApproximateLocation()) return@LaunchedEffect
         if (viewModel.hasLocationPermission()) {
             viewModel.useDeviceLocation()
         } else if (!askedForLocation) {
@@ -149,9 +168,28 @@ fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
         if (headingQuality == HeadingQuality.GOOD) showCalibration = false
     }
     var showLayers by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    // Bara en panel i taget.
+    val openSettings = { showLayers = false; showCalibration = false; showSearch = false; showSettings = true }
     // Var knapparna sitter på skärmen, så att panelerna kan växa ut ur dem.
     var layersAnchor by remember { mutableStateOf<Rect?>(null) }
     var calibrationAnchor by remember { mutableStateOf<Rect?>(null) }
+    var settingsAnchor by remember { mutableStateOf<Rect?>(null) }
+    var searchAnchor by remember { mutableStateOf<Rect?>(null) }
+    // Sökknappen sitter uppe till höger och panelen fälls ut nedåt, så tangentbordet kommer aldrig
+    // i vägen. Knapparna följer bara systemfälten, inte tangentbordet, så inget flyttar sig.
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Knappen är en del av panelens gelé ända tills panelen är helt inne igen.
+    val layersPopout = rememberPopoutState(showLayers)
+    val calibrationPopout = rememberPopoutState(showCalibration)
+    val settingsPopout = rememberPopoutState(showSettings)
+    val searchPopout = rememberPopoutState(showSearch)
+    val layersMerged by remember { derivedStateOf { layersPopout.mergeAmount } }
+    val calibrationMerged by remember { derivedStateOf { calibrationPopout.mergeAmount } }
+    val settingsMerged by remember { derivedStateOf { settingsPopout.mergeAmount } }
+    val searchMerged by remember { derivedStateOf { searchPopout.mergeAmount } }
+    LaunchedEffect(selection) { if (selection != null) { showSettings = false; showSearch = false } }
 
     val placedLabels = remember { ArrayList<PlacedLabel>() }
     val compassShort = stringArrayResource(R.array.compass_short).toList()
@@ -178,8 +216,10 @@ fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
             }
         }
     }
-    LaunchedEffect(centerConstellation, layers.constellationLines) {
-        renderer.highlightedConstellation = if (layers.constellationLines) centerConstellation else -1
+    // Den valda stjärnbilden lyser upp var den än står; annars den som ligger mitt i bild.
+    val selectedFigure = (selection?.obj as? SkyObject.ConstellationFigure)?.index
+    LaunchedEffect(centerConstellation, selectedFigure, layers.constellationLines) {
+        renderer.highlightedConstellation = if (layers.constellationLines) selectedFigure ?: centerConstellation else -1
     }
 
     // Arket: dolt när inget är valt, kort när något är valt, helt uppdraget för all fakta.
@@ -196,6 +236,39 @@ fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
             if (value == SheetValue.Hidden && viewModel.selection.value != null) viewModel.select(null)
         }
     }
+    // Arkets gelé-gung: en fjäder som räknas om varje bildruta och drivs av arkets acceleration.
+    // När arket sätter fart släpar gelén efter (trycks ihop), när det bromsar fortsätter den (sträcks
+    // ut) och svänger sedan mjukt tillbaka – vid öppning, stängning och när man drar upp det.
+    val sheetJiggle = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(sheetState) {
+        var lastOffset = Float.NaN
+        var lastVelocity = 0f
+        var lastTime = 0L
+        var stretch = 0f
+        var stretchVelocity = 0f
+        while (true) {
+            withFrameNanos { now ->
+                val offset = runCatching { sheetState.requireOffset() }.getOrDefault(Float.NaN)
+                if (lastTime != 0L && !offset.isNaN() && !lastOffset.isNaN()) {
+                    val dt = ((now - lastTime) / 1e9f).coerceIn(0.004f, 0.05f)
+                    // Uppåt är positiv hastighet. Utjämnad, så att enstaka ojämna bildrutor inte rycker.
+                    val velocity = lastVelocity + (-(offset - lastOffset) / dt - lastVelocity) * 0.45f
+                    val acceleration = (velocity - lastVelocity) / dt
+                    lastVelocity = velocity
+                    val force = -SHEET_STIFFNESS * stretch - SHEET_DAMPING * stretchVelocity - acceleration / SHEET_ACCEL_FOR_FULL_STRETCH * SHEET_STIFFNESS
+                    stretchVelocity += force * dt
+                    stretch = (stretch + stretchVelocity * dt).coerceIn(-1f, 1f)
+                    if (kotlin.math.abs(stretch) < 0.0005f && kotlin.math.abs(stretchVelocity) < 0.01f) {
+                        stretch = 0f
+                        stretchVelocity = 0f
+                    }
+                    if (sheetJiggle.floatValue != stretch) sheetJiggle.floatValue = stretch
+                }
+                lastOffset = offset
+                lastTime = now
+            }
+        }
+    }
     BackHandler(enabled = selection != null) {
         if (sheetState.currentValue == SheetValue.Expanded) scope.launch { sheetState.partialExpand() } else viewModel.select(null)
     }
@@ -205,14 +278,25 @@ fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
         sheetPeekHeight = peekHeight + navBar,
         sheetShape = RoundedCornerShape(topStart = SkyShapes.Sheet, topEnd = SkyShapes.Sheet),
         sheetContainerColor = Color.Transparent,
-        sheetShadowElevation = 16.dp,
+        sheetShadowElevation = 0.dp, // arkets gelé ritar sin egen violetta skugga
         sheetDragHandle = null,
         sheetMaxWidth = 640.dp,
         containerColor = Color.Black,
         sheetContent = {
             val details = rememberLast(selection)
             if (details != null) {
-                ObjectSheetContent(details, onClose = { viewModel.select(null) }, onPeekHeight = { peekHeight = it })
+                Box(
+                    Modifier.graphicsLayer {
+                        // Gelé: sträckt (högre och smalare) när arket far uppåt, hoptryckt när det far
+                        // nedåt. Från nederkanten, så att det är överkanten som gungar.
+                        val j = sheetJiggle.floatValue
+                        scaleY = 1f + 0.035f * j
+                        scaleX = 1f - 0.025f * j
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                    },
+                ) {
+                    ObjectSheetContent(details, onClose = { viewModel.select(null) }, onPeekHeight = { peekHeight = it })
+                }
             }
         },
     ) {
@@ -232,6 +316,15 @@ fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
                 compassShort = compassShort,
                 selection = selection,
                 placed = placedLabels,
+                // Pilen hålls fri från knapparna och, när något är valt, från faktaarket.
+                guideInsets = with(density) {
+                    GuideInsets(
+                        left = 8.dp.toPx(),
+                        top = (WindowInsets.statusBars.getTop(this).toDp() + 72.dp).toPx(),
+                        right = 8.dp.toPx(),
+                        bottom = (navBar + if (selection != null) peekHeight else 80.dp).toPx(),
+                    )
+                },
             )
 
             // Gester: tryck = välj, ett finger = dra runt himlen, två fingrar = zooma / finjustera kompassen.
@@ -291,29 +384,68 @@ fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
             // Snabbåtgärder som fälls ut ur sin knapp och sitter ihop med den (en i taget).
             JellyPopout(
                 visible = showLayers,
+                state = layersPopout,
                 anchor = layersAnchor,
                 anchorRadius = 26.dp,
-                direction = PopoutDirection.LEFT,
+                direction = PopoutDirection.ABOVE,
                 onDismiss = { showLayers = false },
             ) {
                 LayersPanelContent(layers, onChange = viewModel::updateLayers)
             }
             JellyPopout(
                 visible = showCalibration,
+                state = calibrationPopout,
                 anchor = calibrationAnchor,
                 anchorRadius = 20.dp,
-                direction = PopoutDirection.DOWN,
+                direction = PopoutDirection.UNDER_PILL,
                 onDismiss = { showCalibration = false },
             ) {
                 CalibrationPanelContent(onDismiss = { showCalibration = false })
+            }
+            JellyPopout(
+                visible = showSettings,
+                state = settingsPopout,
+                anchor = settingsAnchor,
+                anchorRadius = 26.dp,
+                direction = PopoutDirection.ABOVE,
+                onDismiss = { showSettings = false },
+            ) {
+                SettingsPanelContent(viewModel, onDismiss = { showSettings = false })
+            }
+            JellyPopout(
+                visible = showSearch,
+                state = searchPopout,
+                anchor = searchAnchor,
+                anchorRadius = 26.dp,
+                direction = PopoutDirection.BELOW,
+                onDismiss = { keyboard?.hide(); showSearch = false },
+                // En liten panel: bara förslagen och sökfältet.
+                width = 300.dp,
+            ) {
+                val targets = remember(bodyLabels) {
+                    bodyLabels.map { SearchTarget(it, SkyColors.Wanderer) } +
+                        viewModel.starLabels.map { SearchTarget(it, SkyColors.Star) } +
+                        viewModel.constellationLabels.map { SearchTarget(it, SkyColors.Constellation) } +
+                        SearchTarget(viewModel.andromedaLabel, SkyColors.Star)
+                }
+                SearchPanelContent(
+                    targets = targets,
+                    popular = popularTargets(targets),
+                    onPick = { obj ->
+                        keyboard?.hide()
+                        showSearch = false
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        viewModel.select(obj)
+                    },
+                )
             }
 
             // --- Knappar ovanpå himlen ---
 
             // Uppe till vänster: kompassen, som också börjar följa telefonen när man trycker på den.
-            // Den tonas bort medan filterpanelen är öppen, eftersom panelen breder ut sig dit.
+            // Den tonas bort medan sökpanelen är öppen, eftersom panelen breder ut sig dit.
             AnimatedVisibility(
-                visible = !showLayers,
+                visible = !showSearch,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.TopStart),
@@ -335,40 +467,74 @@ fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
                     StatusPill(
                         stringResource(R.string.chip_calibrate),
                         R.drawable.ic_compass,
-                        onClick = { showLayers = false; showCalibration = !showCalibration },
-                        merged = showCalibration,
+                        onClick = { showLayers = false; showSearch = false; showCalibration = !showCalibration },
+                        merged = calibrationMerged,
                         modifier = Modifier.onGloballyPositioned { calibrationAnchor = it.boundsInRoot() },
                     )
                 }
-                AnimatedVisibility(visible = location.isDefault, enter = fadeIn(), exit = fadeOut()) {
-                    StatusPill(stringResource(R.string.chip_default_location), R.drawable.ic_location, onClick = onOpenSettings)
+                AnimatedVisibility(visible = location.isApproximate, enter = fadeIn(), exit = fadeOut()) {
+                    StatusPill(stringResource(R.string.chip_default_location, location.placeName ?: ""), R.drawable.ic_location, onClick = openSettings)
                 }
             }
             }
 
-            // Uppe till höger: filter (en snabbåtgärd som fälls ut ur knappen).
+            // Uppe till höger: hitta något på himlen. Panelen fälls ut nedåt, bort från tangentbordet,
+            // så att den aldrig behöver flytta sig. Valet visas sedan med en pil på himlen.
             JellyButton(
-                R.drawable.ic_layers,
-                stringResource(R.string.action_layers),
-                onClick = { showCalibration = false; showLayers = !showLayers },
-                merged = showLayers,
+                R.drawable.ic_search,
+                stringResource(R.string.action_search),
+                onClick = {
+                    if (showSearch) {
+                        keyboard?.hide(); showSearch = false
+                    } else {
+                        showLayers = false; showCalibration = false; showSettings = false; showSearch = true
+                    }
+                },
+                merged = searchMerged,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .safeDrawingPadding()
+                    .systemBarsPadding()
                     .padding(end = 16.dp, top = 6.dp)
-                    .onGloballyPositioned { layersAnchor = it.boundsInRoot() },
+                    .onGloballyPositioned { searchAnchor = it.boundsInRoot() },
             )
 
-            // Nere till vänster: inställningar – en egen sida, eftersom de blir många.
+            // Nere till vänster: inställningar, en panel som fälls ut snett uppåt ur knappen.
             AnimatedVisibility(
-                visible = selection == null,
+                visible = selection == null && !showLayers, // ur vägen när filterpanelen breder ut sig hit
                 enter = fadeIn() + scaleIn(initialScale = 0.8f),
                 exit = fadeOut() + scaleOut(targetScale = 0.8f),
-                modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(start = 16.dp, bottom = 16.dp),
+                modifier = Modifier.align(Alignment.BottomStart).systemBarsPadding().padding(start = 16.dp, bottom = 16.dp),
             ) {
-                JellyButton(R.drawable.ic_settings, stringResource(R.string.action_settings), onClick = onOpenSettings)
+                JellyButton(
+                    R.drawable.ic_settings,
+                    stringResource(R.string.action_settings),
+                    onClick = { if (showSettings) showSettings = false else openSettings() },
+                    merged = settingsMerged,
+                    modifier = Modifier.onGloballyPositioned { settingsAnchor = it.boundsInRoot() },
+                )
             }
 
+            // Nere till höger: filter, där tummen når strömbrytarna. Panelen fälls ut snett uppåt.
+            AnimatedVisibility(
+                visible = selection == null && !showSettings, // ur vägen när inställningspanelen breder ut sig hit
+                enter = fadeIn() + scaleIn(initialScale = 0.8f),
+                exit = fadeOut() + scaleOut(targetScale = 0.8f),
+                modifier = Modifier.align(Alignment.BottomEnd).systemBarsPadding().padding(end = 16.dp, bottom = 16.dp),
+            ) {
+                JellyButton(
+                    R.drawable.ic_layers,
+                    stringResource(R.string.action_layers),
+                    onClick = {
+                        if (showLayers) {
+                            showLayers = false
+                        } else {
+                            showCalibration = false; showSettings = false; showSearch = false; showLayers = true
+                        }
+                    },
+                    merged = layersMerged,
+                    modifier = Modifier.onGloballyPositioned { layersAnchor = it.boundsInRoot() },
+                )
+            }
         }
     }
 }
@@ -429,3 +595,10 @@ private fun findNearest(
 
 private const val BODY_TOUCH_RADIUS_DP = 34f
 private const val STAR_TOUCH_RADIUS_DP = 26f
+
+/** Arkets gelé: fjäderns styvhet och dämpning (ungefär fyra svängningar per sekund, dämpas snabbt). */
+private const val SHEET_STIFFNESS = 650f
+private const val SHEET_DAMPING = 2f * 0.5f * 25.5f
+
+/** Hur kraftigt arket ska accelerera (pixlar per sekund²) för att gelén ska sträckas ut fullt. */
+private const val SHEET_ACCEL_FOR_FULL_STRETCH = 90000f
