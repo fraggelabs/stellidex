@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * Inställningar: plats och språk.
+ * Inställningar: rött nattläge, plats och språk.
  *
  * Plats: telefonens plats, eller en ort man söker fram (sökningen sker helt offline).
  *
@@ -94,6 +94,11 @@ fun ColumnScope.SettingsPanelContent(viewModel: SkyViewModel, onDismiss: () -> U
         color = SkyColors.OnSurface,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 2.dp),
     )
+    // Nattläget först: det är det man behöver snabbast när man står ute i mörkret.
+    val nightMode by viewModel.nightMode.collectAsStateWithLifecycle()
+    com.stellidex.app.sky.JellyToggleRow(R.drawable.ic_night, stringResource(R.string.settings_night_mode), nightMode) {
+        viewModel.setNightMode(!nightMode)
+    }
     LocationSection(viewModel, onDone = onDismiss)
     LanguageSection(onDismiss)
 }

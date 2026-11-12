@@ -65,6 +65,9 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
     fun updateLayers(change: (Layers) -> Layers) = app.layers.update(change)
 
+    val nightMode: StateFlow<Boolean> = app.layers.nightMode
+    fun setNightMode(on: Boolean) = app.layers.setNightMode(on)
+
     /** Namnetiketter för stjärnbilder (mitt i figuren). */
     val constellationLabels: List<SkyLabel> = constellations.mapIndexed { index, c ->
         val v = unitVector(c.labelRaDeg.toDouble(), c.labelDecDeg.toDouble())

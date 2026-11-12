@@ -24,6 +24,15 @@ class LayerSettings(private val context: Context, private val scope: CoroutineSc
     private val _layers = MutableStateFlow(Layers())
     val layers: StateFlow<Layers> = _layers
 
+    /** Rött nattläge – en inställning, inte ett lager, men sparas på samma ställe. */
+    private val _nightMode = MutableStateFlow(false)
+    val nightMode: StateFlow<Boolean> = _nightMode
+
+    fun setNightMode(on: Boolean) {
+        _nightMode.value = on
+        scope.launch { context.settingsStore.edit { it[NIGHT] = on } }
+    }
+
     init {
         scope.launch {
             val saved = context.settingsStore.data.first()
@@ -34,6 +43,7 @@ class LayerSettings(private val context: Context, private val scope: CoroutineSc
                 solarSystem = saved[SOLAR] ?: true,
                 galaxy = saved[GALAXY] ?: true,
             )
+            _nightMode.value = saved[NIGHT] ?: false
         }
     }
 
@@ -57,5 +67,6 @@ class LayerSettings(private val context: Context, private val scope: CoroutineSc
         val STARS = booleanPreferencesKey("layer_stars")
         val SOLAR = booleanPreferencesKey("layer_solar_system")
         val GALAXY = booleanPreferencesKey("layer_galaxy")
+        val NIGHT = booleanPreferencesKey("night_mode")
     }
 }

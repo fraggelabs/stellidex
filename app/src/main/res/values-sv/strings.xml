@@ -7,6 +7,7 @@
     <string name="action_follow_device">Följ telefonen</string>
     <string name="action_follow_short">Följer</string>
     <string name="action_settings">Inställningar</string>
+    <string name="settings_night_mode">Rött nattläge</string>
     <string name="action_search">Hitta på himlen</string>
     <string name="action_aim">Siktesläge: peka på något och se vad det är</string>
     <string name="search_hint">Sök, t.ex. Vega</string>

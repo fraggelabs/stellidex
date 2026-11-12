@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import kotlin.math.roundToInt
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,7 +96,7 @@ fun CompassButton(headingDeg: Float, word: String, following: Boolean, descripti
             .jelly(RoundedCornerShape(24.dp), top = top, bottom = bottom, elevation = 10.dp)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
-            .padding(start = 12.dp, end = 18.dp),
+            .padding(start = 12.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -103,9 +106,24 @@ fun CompassButton(headingDeg: Float, word: String, following: Boolean, descripti
         } else {
             Icon(painterResource(R.drawable.ic_my_direction), contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
         }
-        Text(word, fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
-        // Graderna ljusa nog att läsas mot både den gröna och den violetta knappen, men svagare än ordet.
-        Text("${headingDeg.toInt()}°", fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface.copy(alpha = 0.78f))
+        // Förkortningen (N, NO, SV …) och graderna står tillsammans, centrerade i ett fack som rymmer
+        // det längsta ("NV 359°"), med siffror av samma bredd – så att knappen aldrig ändrar storlek
+        // medan man vrider telefonen. Graderna är ljusa nog att läsas mot både den gröna och den
+        // violetta knappen, men svagare än väderstrecket.
+        val degrees = "${((headingDeg.roundToInt() % 360) + 360) % 360}°"
+        Text(
+            androidx.compose.ui.text.buildAnnotatedString {
+                withStyle(androidx.compose.ui.text.SpanStyle(fontSize = 16.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)) { append(word) }
+                append(" ")
+                withStyle(androidx.compose.ui.text.SpanStyle(fontSize = 15.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface.copy(alpha = 0.78f))) { append(degrees) }
+            },
+            fontFamily = Nunito,
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.width(76.dp),
+        )
     }
 }
 

@@ -35,6 +35,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
@@ -100,7 +106,7 @@ import kotlin.math.roundToInt
  *  - Stjärnbilden mitt i bild tonas upp mjukt medan man rör telefonen.
  *  - Trycker man på något glider ett ark upp med det viktigaste; drar man arket uppåt kommer all fakta.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SkyScreen(viewModel: SkyViewModel) {
     val density = LocalDensity.current
@@ -120,8 +126,34 @@ fun SkyScreen(viewModel: SkyViewModel) {
     val layers by viewModel.layers.collectAsStateWithLifecycle()
     val headingQuality by viewModel.headingQuality.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
+    val nightMode by viewModel.nightMode.collectAsStateWithLifecycle()
 
     LaunchedEffect(scene) { renderer.scene = scene }
+    // Rött nattläge: himlen görs röd i renderaren och allt ovanpå med ett färgfilter (se NightMode.kt).
+    // Systemfältens vita ikoner går inte att färga röda, så de görs mörka: nästan osynliga mot den
+    // svartröda himlen. (Att dölja fälten helt visar en vit systemruta första gången – fel i mörker.)
+    val night by androidx.compose.animation.core.animateFloatAsState(
+        if (nightMode) 1f else 0f,
+        androidx.compose.animation.core.tween(350),
+        label = "natt",
+    )
+    LaunchedEffect(night) { renderer.nightMode = night }
+    val nightFilter = remember(night) { com.stellidex.app.ui.nightRenderEffect(night) }
+    val activityWindow = (view.context as? android.app.Activity)?.window
+    LaunchedEffect(nightMode, activityWindow) {
+        val window = activityWindow ?: return@LaunchedEffect
+        val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
+        window.isNavigationBarContrastEnforced = false // ingen ljus slöja bakom knapparna
+        bars.isAppearanceLightStatusBars = nightMode
+        bars.isAppearanceLightNavigationBars = nightMode
+        // Batteriprocenten följer inte ikonfärgen på alla telefoner, så statusfältet döljs helt.
+        bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (nightMode) bars.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        else bars.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+    }
+    // Knapparna håller samma plats vare sig systemfälten syns eller inte.
+    val barsInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
+
     LaunchedEffect(layers) {
         renderer.showConstellationLines = layers.constellationLines
         renderer.showStars = layers.stars
@@ -194,7 +226,6 @@ fun SkyScreen(viewModel: SkyViewModel) {
 
     val placedLabels = remember { ArrayList<PlacedLabel>() }
     val compassShort = stringArrayResource(R.array.compass_short).toList()
-    val compassWords = stringArrayResource(R.array.compass_directions).toList()
 
     // Varje bildruta: vilken stjärnbild ligger mitt i bild, och åt vilket väderstreck tittar vi?
     // Stjärnbilden avgörs av IAU:s officiella gränser, precis som i en stjärnatlas.
@@ -227,7 +258,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
     val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
     val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
     var peekHeight by remember { mutableStateOf(220.dp) }
-    val navBar = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val navBar = with(density) { WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp() }
     LaunchedEffect(selection?.obj) {
         if (selection != null) sheetState.partialExpand() else sheetState.hide()
     }
@@ -339,6 +370,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                         val j = sheetJiggle.floatValue
                         scaleY = 1f + 0.035f * j
                         scaleX = 1f - 0.025f * j
+                        renderEffect = nightFilter
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                     },
                 ) {
@@ -353,6 +385,8 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 modifier = Modifier.fillMaxSize(),
             )
 
+            // Allt ovanpå himlen ligger i ett eget lager, så att nattlägets filter tar allt på en gång.
+            Box(Modifier.fillMaxSize().graphicsLayer { renderEffect = nightFilter }) {
             SkyOverlay(
                 renderer = renderer,
                 layers = layers,
@@ -368,7 +402,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 guideInsets = with(density) {
                     GuideInsets(
                         left = 8.dp.toPx(),
-                        top = (WindowInsets.statusBars.getTop(this).toDp() + 72.dp).toPx(),
+                        top = (WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp() + 72.dp).toPx(),
                         right = 8.dp.toPx(),
                         bottom = (navBar + if (selection != null) peekHeight else 80.dp).toPx(),
                     )
@@ -502,14 +536,14 @@ fun SkyScreen(viewModel: SkyViewModel) {
             ) {
             Column(
                 modifier = Modifier
-                    .safeDrawingPadding()
+                    .windowInsetsPadding(barsInsets)
                     .padding(start = 16.dp, top = 8.dp, end = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompassButton(
                         headingDeg = heading,
-                        word = compassWords[((heading / 45f).roundToInt() % 8 + 8) % 8].replaceFirstChar { it.uppercase() },
+                        word = compassShort[((heading / 45f).roundToInt() % 8 + 8) % 8],
                         following = following,
                         description = stringResource(R.string.action_follow_device),
                         onClick = { viewModel.followDevice() },
@@ -562,7 +596,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 merged = searchMerged,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .systemBarsPadding()
+                    .windowInsetsPadding(barsInsets)
                     .padding(end = 16.dp, top = 6.dp)
                     .onGloballyPositioned { searchAnchor = it.boundsInRoot() },
             )
@@ -572,7 +606,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 visible = selection == null && !showLayers, // ur vägen när filterpanelen breder ut sig hit
                 enter = fadeIn() + scaleIn(initialScale = 0.8f),
                 exit = fadeOut() + scaleOut(targetScale = 0.8f),
-                modifier = Modifier.align(Alignment.BottomStart).systemBarsPadding().padding(start = 16.dp, bottom = 16.dp),
+                modifier = Modifier.align(Alignment.BottomStart).windowInsetsPadding(barsInsets).padding(start = 16.dp, bottom = 16.dp),
             ) {
                 JellyButton(
                     R.drawable.ic_settings,
@@ -588,7 +622,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 visible = selection == null && !showSettings, // ur vägen när inställningspanelen breder ut sig hit
                 enter = fadeIn() + scaleIn(initialScale = 0.8f),
                 exit = fadeOut() + scaleOut(targetScale = 0.8f),
-                modifier = Modifier.align(Alignment.BottomEnd).systemBarsPadding().padding(end = 16.dp, bottom = 16.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(barsInsets).padding(end = 16.dp, bottom = 16.dp),
             ) {
                 JellyButton(
                     R.drawable.ic_layers,
@@ -603,6 +637,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                     merged = layersMerged,
                     modifier = Modifier.onGloballyPositioned { layersAnchor = it.boundsInRoot() },
                 )
+            }
             }
         }
     }

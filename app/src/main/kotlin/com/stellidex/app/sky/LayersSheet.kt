@@ -16,7 +16,8 @@ import com.stellidex.data.Layers
 
 /**
  * Filterpanelens innehåll: vad som visas på himlen, en rad per sak med en strömbrytare.
- * Valen sparas till nästa gång. Satelliter och Vintergatan hamnar här när de byggs.
+ * Bara det som syns på himlen – inga andra inställningar. Valen sparas till nästa gång.
+ * Satelliter och Vintergatan hamnar här när de byggs.
  */
 @Composable
 fun ColumnScope.LayersPanelContent(layers: Layers, onChange: ((Layers) -> Layers) -> Unit) {
