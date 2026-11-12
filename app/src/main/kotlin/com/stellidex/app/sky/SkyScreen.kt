@@ -131,6 +131,14 @@ fun SkyScreen(viewModel: SkyViewModel) {
     val nightMode by viewModel.nightMode.collectAsStateWithLifecycle()
 
     LaunchedEffect(scene) { renderer.scene = scene }
+
+    // "Fullt ritad": första bildrutan där himlen med stjärnor och namn faktiskt syns. Det är den
+    // tiden kallstarten mäts mot (mål: under 2 s), inte när det första tomma fönstret visas.
+    LaunchedEffect(Unit) {
+        while (renderer.frameCamera == null || viewModel.scene.value == null) withFrameNanos { }
+        withFrameNanos { } // och en bildruta till, så att namnen hunnit ritas ovanpå
+        (view.context as? android.app.Activity)?.reportFullyDrawn()
+    }
     // Rött nattläge: himlen görs röd i renderaren och allt ovanpå med ett färgfilter (se NightMode.kt).
     // Systemfältens vita ikoner går inte att färga röda, så de görs mörka: nästan osynliga mot den
     // svartröda himlen. (Att dölja fälten helt visar en vit systemruta första gången – fel i mörker.)

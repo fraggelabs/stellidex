@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.baselineprofile)
 }
 
 android {
@@ -23,6 +24,9 @@ android {
         release {
             optimization {
                 enable = true
+                keepRules {
+                    files.add(file("keep-rules.pro"))
+                }
             }
         }
     }
@@ -60,6 +64,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.kotlinx.coroutines.android)
+    // Installerar Baseline Profile på telefonen, så att startkoden är förkompilerad redan första gången.
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile"))
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

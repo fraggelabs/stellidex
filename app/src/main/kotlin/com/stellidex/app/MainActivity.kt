@@ -32,6 +32,11 @@ class MainActivity : ComponentActivity() {
         // Rita under systemfälten (klocka, navigering) så att himlen går kant-i-kant.
         val transparent = android.graphics.Color.TRANSPARENT
         enableEdgeToEdge(SystemBarStyle.dark(transparent), SystemBarStyle.dark(transparent))
+        // Hela fönstret i skärmens högsta bildfrekvens (120 Hz på S25 och Tab S9+), inte bara
+        // himlens OpenGL-yta: namnen och siktet ovanpå ska följa med lika mjukt som stjärnorna.
+        display?.supportedModes?.maxOfOrNull { it.refreshRate }?.let { fastest ->
+            window.attributes = window.attributes.apply { preferredRefreshRate = fastest }
+        }
 
         val app = application as StellidexApp
         setContent {

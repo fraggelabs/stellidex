@@ -29,6 +29,7 @@ dependencyResolutionManagement {
 rootProject.name = "Stellidex"
 
 include(":app")
+include(":baselineprofile")
 include(":core-astro")
 include(":core-catalog")
 include(":core-sensors")
