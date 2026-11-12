@@ -8,6 +8,7 @@
     <string name="action_follow_short">Följer</string>
     <string name="action_settings">Inställningar</string>
     <string name="action_search">Hitta på himlen</string>
+    <string name="action_aim">Siktesläge: peka på något och se vad det är</string>
     <string name="search_hint">Sök, t.ex. Vega</string>
     <string name="search_no_match">Inget på himlen heter så</string>
 

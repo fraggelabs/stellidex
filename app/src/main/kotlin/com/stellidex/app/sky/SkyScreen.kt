@@ -33,6 +33,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
@@ -269,6 +270,52 @@ fun SkyScreen(viewModel: SkyViewModel) {
             }
         }
     }
+    // Siktesläget: det som hamnar i ringen mitt i bild visas i arket. Ringen fäster först när man
+    // hållit något i den en kort stund, så att arket inte fladdrar medan man sveper. När ringen är tom
+    // en stund stängs arket. Medan arket är uppdraget byts inget – då läser man.
+    var aiming by rememberSaveable { mutableStateOf(false) }
+    val currentBodies by androidx.compose.runtime.rememberUpdatedState(bodyLabels)
+    LaunchedEffect(aiming, layers) {
+        if (!aiming) return@LaunchedEffect
+        var candidate: SkyObject? = null
+        var candidateSince = 0L
+        var emptySince = 0L
+        // Det man drog bort arket för fäster inte igen förrän det lämnat ringen.
+        var dismissed: SkyObject? = null
+        var shown: SkyObject? = viewModel.selection.value?.obj
+        while (true) {
+            delay(AIM_POLL_MS)
+            val camera = renderer.frameCamera ?: continue
+            if (sheetState.currentValue == SheetValue.Expanded || sheetState.targetValue == SheetValue.Expanded) continue
+            val now = System.currentTimeMillis()
+            val current = viewModel.selection.value?.obj
+            if (shown != null && current == null) dismissed = shown // dragit ner arket
+            shown = current
+            val middle = Offset(camera.width / 2f, camera.height / 2f)
+            val inRing = findNearest(middle, camera, viewModel, currentBodies, layers.solarSystem, layers.stars, layers.galaxy, density.density)
+            if (inRing != dismissed) dismissed = null
+            val wanted = inRing?.takeIf { it != dismissed }
+            if (wanted != candidate) {
+                candidate = wanted
+                candidateSince = now
+            }
+            if (wanted == null) {
+                if (emptySince == 0L) emptySince = now
+                if (current != null && now - emptySince > AIM_RELEASE_MS) {
+                    viewModel.select(null)
+                    shown = null
+                }
+            } else {
+                emptySince = 0L
+                if (wanted != current && now - candidateSince > AIM_DWELL_MS) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    viewModel.select(wanted)
+                    shown = wanted
+                }
+            }
+        }
+    }
+
     BackHandler(enabled = selection != null) {
         if (sheetState.currentValue == SheetValue.Expanded) scope.launch { sheetState.partialExpand() } else viewModel.select(null)
     }
@@ -316,6 +363,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 compassShort = compassShort,
                 selection = selection,
                 placed = placedLabels,
+                aiming = aiming,
                 // Pilen hålls fri från knapparna och, när något är valt, från faktaarket.
                 guideInsets = with(density) {
                     GuideInsets(
@@ -365,7 +413,8 @@ fun SkyScreen(viewModel: SkyViewModel) {
                                 }
                             } while (event.changes.any { it.pressed })
 
-                            if (!moved && maxPointers == 1) {
+                            // I siktesläget är det ringen som väljer, inte fingret.
+                            if (!moved && maxPointers == 1 && !aiming) {
                                 val camera = renderer.frameCamera
                                 if (camera != null) {
                                     // Ett tryck på ett namn väljer alltid det namnets objekt, annars det
@@ -434,6 +483,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                     onPick = { obj ->
                         keyboard?.hide()
                         showSearch = false
+                        aiming = false // ett sökt objekt ska stå kvar, inte bytas av ringen
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         viewModel.select(obj)
                     },
@@ -456,13 +506,32 @@ fun SkyScreen(viewModel: SkyViewModel) {
                     .padding(start = 16.dp, top = 8.dp, end = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CompassButton(
-                    headingDeg = heading,
-                    word = compassWords[((heading / 45f).roundToInt() % 8 + 8) % 8].replaceFirstChar { it.uppercase() },
-                    following = following,
-                    description = stringResource(R.string.action_follow_device),
-                    onClick = { viewModel.followDevice() },
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CompassButton(
+                        headingDeg = heading,
+                        word = compassWords[((heading / 45f).roundToInt() % 8 + 8) % 8].replaceFirstChar { it.uppercase() },
+                        following = following,
+                        description = stringResource(R.string.action_follow_device),
+                        onClick = { viewModel.followDevice() },
+                    )
+                    // Siktesläget bredvid kompassen: man siktar med telefonen, så läget börjar följa den.
+                    JellyButton(
+                        R.drawable.ic_aim,
+                        stringResource(R.string.action_aim),
+                        onClick = {
+                            aiming = !aiming
+                            if (aiming) {
+                                showLayers = false; showSettings = false; showCalibration = false
+                                viewModel.select(null)
+                                viewModel.followDevice()
+                            } else {
+                                viewModel.select(null)
+                            }
+                        },
+                        active = aiming,
+                        size = 48.dp,
+                    )
+                }
                 AnimatedVisibility(visible = following && headingQuality == HeadingQuality.POOR, enter = fadeIn(), exit = fadeOut()) {
                     StatusPill(
                         stringResource(R.string.chip_calibrate),
@@ -592,6 +661,11 @@ private fun findNearest(
     }
     return best?.obj
 }
+
+/** Siktesläget: hur ofta ringen tittar, hur länge något ska ligga i den, hur länge den får vara tom. */
+private const val AIM_POLL_MS = 50L
+private const val AIM_DWELL_MS = 350L
+private const val AIM_RELEASE_MS = 700L
 
 private const val BODY_TOUCH_RADIUS_DP = 34f
 private const val STAR_TOUCH_RADIUS_DP = 26f

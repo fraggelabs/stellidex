@@ -8,6 +8,7 @@
     <string name="action_follow_short">Following</string>
     <string name="action_settings">Settings</string>
     <string name="action_search">Find in the sky</string>
+    <string name="action_aim">Aim mode: point at something to see what it is</string>
     <string name="search_hint">Search, e.g. Vega</string>
     <string name="search_no_match">Nothing in the sky by that name</string>
 

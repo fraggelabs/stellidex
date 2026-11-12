@@ -42,7 +42,7 @@ import kotlin.math.sin
 class PlacedLabel(val bounds: Rect, val obj: SkyObject)
 
 /**
- * Textlagret ovanpå himlen: namn, väderstreck och siktet runt det man valt. Ritas om varje
+ * Textlagret ovanpå himlen: namn, väderstreck, det valda objektet och siktets ring. Ritas om varje
  * bildruta med kameran från den bildruta OpenGL just ritade.
  *
  * Stjärnbilden mitt i bild tonas upp tillsammans med sina linjer (se [SkyRenderer]); övriga
@@ -64,6 +64,8 @@ fun SkyOverlay(
     placed: MutableList<PlacedLabel>,
     /** Där knappar och faktaark ligger; pilen hålls innanför. Pixlar från varje kant. */
     guideInsets: GuideInsets,
+    /** Siktesläget: ringen mitt i bild som visar det man pekar på. */
+    aiming: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
@@ -75,11 +77,17 @@ fun SkyOverlay(
         while (true) withFrameNanos { frameTick = it }
     }
 
-    // Siktet landar med en liten studs och morfar från cirkel till "kaka" (M3 Expressive-form).
+    // Valet (och siktets ring) landar med en liten studs.
     val lock = remember { Animatable(0f) }
     LaunchedEffect(selection?.obj) {
         lock.snapTo(0f)
         if (selection != null) lock.animateTo(1f, SkyMotion.bouncy())
+    }
+
+    // Siktets ring ploppar in när läget slås på och krymper bort när det slås av.
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(aiming) {
+        appear.animateTo(if (aiming) 1f else 0f, if (aiming) SkyMotion.pop() else SkyMotion.popClose())
     }
 
     // Pilen gungar sakta fram och tillbaka mot kanten, så att den syns utan att stressa.
@@ -97,6 +105,7 @@ fun SkyOverlay(
     // Skenen ritas med dithering (inga ringar); ett eget shader-objekt per sken.
     val chosenGlow = remember { com.stellidex.app.ui.GlowShader() }
     val arrowGlow = remember { com.stellidex.app.ui.GlowShader() }
+    val reticleGlow = remember { com.stellidex.app.ui.GlowShader() }
 
     Canvas(modifier.fillMaxSize()) {
         frameTick // läs av för att ritas om varje bildruta
@@ -138,11 +147,13 @@ fun SkyOverlay(
         val chosen = selection
         val guideArea = Rect(guideInsets.left, guideInsets.top, size.width - guideInsets.right, size.height - guideInsets.bottom)
         var chosenOnScreen = false
+        var chosenAt: Offset? = null
         if (chosen != null) {
             val d = chosen.direction
             if (camera.projectEquatorial(d[0], d[1], d[2], point) && guideArea.contains(Offset(point[0], point[1]))) {
                 chosenOnScreen = true
                 val at = Offset(point[0], point[1])
+                chosenAt = at
                 val pop = 0.55f + 0.45f * lock.value
                 val color = when (chosen.kind) {
                     ObjectKind.PLANET, ObjectKind.SUN, ObjectKind.MOON -> SkyColors.Wanderer
@@ -155,7 +166,8 @@ fun SkyOverlay(
                 val topLeft = if (isFigure) {
                     Offset(at.x - text.size.width / 2f, at.y - text.size.height / 2f)
                 } else {
-                    Offset(at.x + 18.dp.toPx(), at.y - text.size.height / 2f)
+                    // I siktesläget står namnet utanför ringen.
+                    Offset(at.x + (if (aiming) RETICLE_RADIUS + 12.dp else 18.dp).toPx(), at.y - text.size.height / 2f)
                 }
                 val bounds = Rect(topLeft, Size(text.size.width.toFloat(), text.size.height.toFloat())).inflate(4.dp.toPx())
                 occupied += bounds
@@ -166,6 +178,13 @@ fun SkyOverlay(
                     drawText(text, color = color.copy(alpha = lock.value.coerceIn(0f, 1f)), topLeft = topLeft)
                 }
             }
+        }
+
+        // Siktets ring håller sin plats fri, så att inga namn hamnar ovanpå den.
+        if (aiming) {
+            val ringAt = chosenAt?.takeIf { chosen?.kind != ObjectKind.CONSTELLATION } ?: Offset(size.width / 2f, size.height / 2f)
+            val r = (RETICLE_RADIUS + 8.dp).toPx()
+            occupied += Rect(ringAt.x - r, ringAt.y - r, ringAt.x + r, ringAt.y + r)
         }
 
         // Den upptonade stjärnbildens namn först, så att det alltid får plats.
@@ -201,6 +220,15 @@ fun SkyOverlay(
             }
         }
 
+        // Siktesläget: ringen mitt i bild, eller på det den fäst vid (dit glider den med studsen).
+        if (appear.value > 0.01f) {
+            val middle = Offset(size.width / 2f, size.height / 2f)
+            val target = chosenAt?.takeIf { aiming && chosen?.kind != ObjectKind.CONSTELLATION }
+            val t = lock.value.coerceIn(0f, 1f)
+            val at = if (target != null) middle + (target - middle) * t else middle
+            drawReticle(at, appear.value, lock.value, locked = target != null, glow = reticleGlow)
+        }
+
         // När det valda inte syns: en pil vid kanten som visar åt vilket håll man ska vända telefonen.
         if (chosen != null && !chosenOnScreen) {
             val d = chosen.direction
@@ -221,45 +249,39 @@ private fun DrawScope.drawChosenPoint(at: Offset, color: Color, pop: Float, shad
 }
 
 /**
- * Sparas till siktesläget (inte använd just nu). Siktet: en glansig gelé-ring runt det valda objektet. Den ploppar in lite för stor, studsar och
- * gungar till en oval ett ögonblick innan den lägger sig – som en droppe gelé som landar.
- * Ljuset kommer uppifrån som på knapparna: ljus överkant, mörkare underkant, en glansstrimma och
- * en violett skugga under.
+ * Siktesläget: en matt gelé-ring mitt i bilden. Den ploppar in när läget slås på och står svagare
+ * medan den letar. När något hamnar i ringen och man håller stilla drar sig ringen åt objektet, blir
+ * full mint och landar med en studs – den gungar till en oval ett ögonblick, som en droppe gelé.
+ * Ljuset kommer uppifrån som på knapparna: ljus överkant, djupare mint nertill, violett skugga.
+ *
+ * @param appear 0–1 (med översväng) när läget slås på eller av
+ * @param lock 0–1 (med översväng) när ringen just fäst på något
+ * @param locked om ringen sitter på ett objekt just nu
  */
-private fun DrawScope.drawReticle(center: Offset, lock: Float, big: Boolean) {
-    val baseRadius = (if (big) 40.dp else RETICLE_RADIUS).toPx()
+private fun DrawScope.drawReticle(center: Offset, appear: Float, lock: Float, locked: Boolean, glow: com.stellidex.app.ui.GlowShader) {
+    // Medan den letar är ringen lite större (den "fångar" inom sig), fäst sluter den sig om objektet.
+    val l = if (locked) lock else 0f
+    val baseRadius = RETICLE_RADIUS.toPx() * (1.12f - 0.12f * l.coerceIn(0f, 1f))
     // Fjädern går förbi 1 och tillbaka: då blir ringen bredare och lägre (och tvärtom).
-    val swing = lock - 1f
-    val radius = baseRadius * (0.6f + 0.4f * lock)
+    val swing = if (locked) lock - 1f else appear - 1f
+    val radius = baseRadius * (0.6f + 0.4f * appear)
     val rx = radius * (1f + 0.35f * swing)
     val ry = radius * (1f - 0.35f * swing)
-    val alpha = lock.coerceIn(0f, 1f)
-    val ring = 6.dp.toPx()
+    val alpha = appear.coerceIn(0f, 1f) * (0.55f + 0.45f * l.coerceIn(0f, 1f))
+    val ring = (4.dp + 2.dp * l.coerceIn(0f, 1f)).toPx()
     val oval = Rect(center.x - rx, center.y - ry, center.x + rx, center.y + ry)
 
-    // Ett svagt mint-sken bara runt själva ringen – insidan lämnas fri, så att objektet syns och
-    // ringen inte ser ut som en fylld skiva. Allt är centrerat på objektet.
+    // Ett svagt mint-sken kring ringen (dithrat, inga ränder), starkare när den sitter fast.
     val halo = radius * 1.75f
-    val ringAt = radius / halo
-    drawCircle(
-        Brush.radialGradient(
-            (ringAt - 0.18f) to Color.Transparent,
-            ringAt to SkyColors.Aurora.copy(alpha = 0.18f * alpha),
-            1f to Color.Transparent,
-            center = center,
-            radius = halo,
-        ),
-        halo,
-        center,
-    )
-    // Skuggan: en mjuk mörk kant runt ringen, lika på alla sidor (inte förskjuten).
+    drawCircle(glow.brush(center, halo, SkyColors.Aurora, inner = 0f, middle = 0.16f * alpha, middleAt = radius / halo), halo, center)
+    // Skuggan: en mjuk mörk kant runt ringen, lika på alla sidor.
     drawOval(
         SkyColors.Shadow.copy(alpha = 0.45f * alpha),
         topLeft = oval.topLeft,
         size = oval.size,
         style = Stroke(width = ring + 4.dp.toPx()),
     )
-    // Själva ringen: ljusare upptill, djupare mint nertill.
+    // Själva ringen: matt gelé, ljusare upptill och djupare mint nertill. Ingen glans.
     drawOval(
         Brush.verticalGradient(
             listOf(Color(0xFFCBF7E8).copy(alpha = alpha), SkyColors.Aurora.copy(alpha = alpha), Color(0xFF4FA88F).copy(alpha = alpha)),
@@ -270,19 +292,6 @@ private fun DrawScope.drawReticle(center: Offset, lock: Float, big: Boolean) {
         size = oval.size,
         style = Stroke(width = ring),
     )
-    // Glansstrimman: mitt i ringens tjocklek och mitt uppe, där ljuset ovanifrån träffar.
-    // Den mjuka kanten görs av en bredare, svagare strimma under en smal, ljusare.
-    for ((width, strength) in listOf(ring * 0.55f to 0.22f, ring * 0.26f to 0.6f)) {
-        drawArc(
-            Color.White.copy(alpha = strength * alpha),
-            startAngle = 238f,
-            sweepAngle = 64f,
-            useCenter = false,
-            topLeft = oval.topLeft,
-            size = oval.size,
-            style = Stroke(width = width, cap = StrokeCap.Round),
-        )
-    }
 }
 
 /** Hur långt in från varje kant pilen ska hållas (pixlar). */
