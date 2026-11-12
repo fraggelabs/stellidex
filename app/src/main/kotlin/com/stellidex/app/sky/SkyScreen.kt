@@ -126,6 +126,8 @@ fun SkyScreen(viewModel: SkyViewModel) {
     val layers by viewModel.layers.collectAsStateWithLifecycle()
     val headingQuality by viewModel.headingQuality.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
+    val satellites by viewModel.satellites.collectAsStateWithLifecycle()
+    val currentSatellites by androidx.compose.runtime.rememberUpdatedState(satellites)
     val nightMode by viewModel.nightMode.collectAsStateWithLifecycle()
 
     LaunchedEffect(scene) { renderer.scene = scene }
@@ -323,7 +325,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
             if (shown != null && current == null) dismissed = shown // dragit ner arket
             shown = current
             val middle = Offset(camera.width / 2f, camera.height / 2f)
-            val inRing = findNearest(middle, camera, viewModel, currentBodies, layers.solarSystem, layers.stars, layers.galaxy, density.density)
+            val inRing = findNearest(middle, camera, viewModel, currentBodies, currentSatellites, layers.solarSystem, layers.stars, layers.galaxy, density.density)
             if (inRing != dismissed) dismissed = null
             val wanted = inRing?.takeIf { it != dismissed }
             if (wanted != candidate) {
@@ -394,6 +396,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 starLabels = viewModel.starLabels,
                 bodyLabels = bodyLabels,
                 andromedaLabel = viewModel.andromedaLabel,
+                satellites = satellites,
                 compassShort = compassShort,
                 selection = selection,
                 placed = placedLabels,
@@ -454,7 +457,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                                     // Ett tryck på ett namn väljer alltid det namnets objekt, annars det
                                     // som ligger närmast fingret. Tom himmel stänger arket.
                                     val tapped = placedLabels.firstOrNull { it.obj !is SkyObject.ConstellationFigure && it.bounds.contains(down.position) }?.obj
-                                        ?: findNearest(down.position, camera, viewModel, bodyLabels, layers.solarSystem, layers.stars, layers.galaxy, density.density)
+                                        ?: findNearest(down.position, camera, viewModel, bodyLabels, satellites, layers.solarSystem, layers.stars, layers.galaxy, density.density)
                                         ?: placedLabels.firstOrNull { it.obj is SkyObject.ConstellationFigure && it.bounds.contains(down.position) }?.obj
                                     if (tapped != null) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                                     viewModel.select(tapped)
@@ -505,7 +508,10 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 // En liten panel: bara förslagen och sökfältet.
                 width = 300.dp,
             ) {
-                val targets = remember(bodyLabels) {
+                // ISS går att söka fram när den visas (den flyttar sig, men namnet räcker här).
+                val iss = satellites.firstOrNull { it.isIss }
+                val targets = remember(bodyLabels, iss != null) {
+                    listOfNotNull(iss?.let { SearchTarget(it.labelAt(System.currentTimeMillis()), SkyColors.Satellite) }) +
                     bodyLabels.map { SearchTarget(it, SkyColors.Wanderer) } +
                         viewModel.starLabels.map { SearchTarget(it, SkyColors.Star) } +
                         viewModel.constellationLabels.map { SearchTarget(it, SkyColors.Constellation) } +
@@ -658,7 +664,7 @@ private fun distanceDp(label: SkyLabel, to: Offset, camera: FrameCamera, density
 }
 
 /**
- * Det objekt som ligger närmast en punkt på skärmen. Prioritet: sol/måne/planet → galaxen →
+ * Det objekt som ligger närmast en punkt på skärmen. Prioritet: sol/måne/planet → satellit → galaxen →
  * närmaste stjärna (ljusa stjärnor får företräde). Bara det som faktiskt visas räknas.
  */
 private fun findNearest(
@@ -666,6 +672,7 @@ private fun findNearest(
     camera: FrameCamera,
     viewModel: SkyViewModel,
     bodyLabels: List<SkyLabel>,
+    satellites: List<SatelliteMark>,
     solarSystem: Boolean,
     stars: Boolean,
     galaxy: Boolean,
@@ -674,6 +681,15 @@ private fun findNearest(
     if (solarSystem) {
         val body = bodyLabels.minByOrNull { distanceDp(it, at, camera, density) }
         if (body != null && distanceDp(body, at, camera, density) < BODY_TOUCH_RADIUS_DP) return body.obj
+    }
+    // Satelliter: ISS först, sedan den närmaste Starlink.
+    if (satellites.isNotEmpty()) {
+        val now = System.currentTimeMillis()
+        val nearest = satellites
+            .map { it to distanceDp(it.labelAt(now), at, camera, density) }
+            .filter { it.second < BODY_TOUCH_RADIUS_DP }
+            .minByOrNull { (sat, distance) -> if (sat.isIss) distance - 1000f else distance }
+        if (nearest != null) return nearest.first.obj
     }
     val andromeda = viewModel.andromedaLabel
     if (galaxy && distanceDp(andromeda, at, camera, density) < BODY_TOUCH_RADIUS_DP) return andromeda.obj

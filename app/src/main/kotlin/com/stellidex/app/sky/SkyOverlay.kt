@@ -58,6 +58,8 @@ fun SkyOverlay(
     starLabels: List<SkyLabel>,
     bodyLabels: List<SkyLabel>,
     andromedaLabel: SkyLabel,
+    /** Satelliterna just nu; de glider mellan uträkningarna (se [SatelliteMark.directionAt]). */
+    satellites: List<SatelliteMark>,
     /** Åtta väderstreck medurs från norr, korta ("NV"). */
     compassShort: List<String>,
     selection: ObjectDetails?,
@@ -106,11 +108,23 @@ fun SkyOverlay(
     val chosenGlow = remember { com.stellidex.app.ui.GlowShader() }
     val arrowGlow = remember { com.stellidex.app.ui.GlowShader() }
     val reticleGlow = remember { com.stellidex.app.ui.GlowShader() }
+    val satelliteGlow = remember { com.stellidex.app.ui.GlowShader() }
 
     Canvas(modifier.fillMaxSize()) {
         frameTick // läs av för att ritas om varje bildruta
         val camera = renderer.frameCamera ?: return@Canvas
         val point = FloatArray(2)
+        val nowMillis = System.currentTimeMillis()
+        val satDirection = FloatArray(3)
+        val aheadDirection = FloatArray(3)
+        val ahead = FloatArray(2)
+
+        /** Satellitens färdriktning på skärmen i grader (0 = åt höger), räknat från [from]. */
+        fun headingOf(sat: SatelliteMark, from: Offset): Float {
+            sat.directionAt(nowMillis + 1000, aheadDirection)
+            if (!camera.projectEquatorial(aheadDirection[0], aheadDirection[1], aheadDirection[2], ahead)) return 0f
+            return Math.toDegrees(kotlin.math.atan2((ahead[1] - from.y).toDouble(), (ahead[0] - from.x).toDouble())).toFloat()
+        }
         val occupied = ArrayList<Rect>(48)
         placed.clear()
 
@@ -148,8 +162,10 @@ fun SkyOverlay(
         val guideArea = Rect(guideInsets.left, guideInsets.top, size.width - guideInsets.right, size.height - guideInsets.bottom)
         var chosenOnScreen = false
         var chosenAt: Offset? = null
+        // En vald satellit ritas där den är just nu, inte där den var vid senaste uträkningen.
+        val chosenSatellite = (chosen?.obj as? SkyObject.Satellite)?.let { sel -> satellites.firstOrNull { it.obj == sel } }
         if (chosen != null) {
-            val d = chosen.direction
+            val d = if (chosenSatellite != null) satDirection.also { chosenSatellite.directionAt(nowMillis, it) } else chosen.direction
             if (camera.projectEquatorial(d[0], d[1], d[2], point) && guideArea.contains(Offset(point[0], point[1]))) {
                 chosenOnScreen = true
                 val at = Offset(point[0], point[1])
@@ -158,16 +174,25 @@ fun SkyOverlay(
                 val color = when (chosen.kind) {
                     ObjectKind.PLANET, ObjectKind.SUN, ObjectKind.MOON -> SkyColors.Wanderer
                     ObjectKind.CONSTELLATION -> SkyColors.OnSurface
+                    ObjectKind.SATELLITE -> SkyColors.Satellite
                     else -> SkyColors.Star
                 }
                 val isFigure = chosen.kind == ObjectKind.CONSTELLATION
-                if (!isFigure) drawChosenPoint(at, color, pop, chosenGlow)
+                if (chosenSatellite != null) {
+                    val glow = 30.dp.toPx() * pop
+                    drawCircle(chosenGlow.brush(at, glow, color, inner = 0.30f, middle = 0.10f, middleAt = 0.4f), glow, at)
+                    val heading = headingOf(chosenSatellite, at)
+                    if (chosenSatellite.isIss) drawSpaceStation(at, 17.dp.toPx() * pop, heading, 1f)
+                    else drawStarlink(at, 11.dp.toPx() * pop, heading, 1f)
+                } else if (!isFigure) {
+                    drawChosenPoint(at, color, pop, chosenGlow)
+                }
                 val text = layout(chosen.title, SkyLabelStyles.Selected, "sel")
                 val topLeft = if (isFigure) {
                     Offset(at.x - text.size.width / 2f, at.y - text.size.height / 2f)
                 } else {
                     // I siktesläget står namnet utanför ringen.
-                    Offset(at.x + (if (aiming) RETICLE_RADIUS + 12.dp else 18.dp).toPx(), at.y - text.size.height / 2f)
+                    Offset(at.x + (if (aiming) RETICLE_RADIUS + 12.dp else if (chosenSatellite != null) 24.dp else 18.dp).toPx(), at.y - text.size.height / 2f)
                 }
                 val bounds = Rect(topLeft, Size(text.size.width.toFloat(), text.size.height.toFloat())).inflate(4.dp.toPx())
                 occupied += bounds
@@ -210,6 +235,26 @@ fun SkyOverlay(
                 label(star, SkyLabelStyles.Star, "s", SkyColors.Star.copy(alpha = 0.8f), centered = false, offsetPx = 9.dp.toPx())
             }
         }
+        // Satelliterna: ISS som en klar prick med namn, Starlink som små prickar utan namn (de är många
+        // och ser likadana ut – trycker man på en får man veta vilken). Det som inte syns just nu
+        // (i jordens skugga, i dagsljus eller under horisonten) ritas svagt.
+        for (sat in satellites) {
+            if (sat.obj == chosen?.obj) continue
+            sat.directionAt(nowMillis, satDirection)
+            if (!camera.projectEquatorial(satDirection[0], satDirection[1], satDirection[2], point)) continue
+            if (point[0] < -20f || point[0] > size.width + 20f || point[1] < -20f || point[1] > size.height + 20f) continue
+            val at = Offset(point[0], point[1])
+            val strength = if (sat.look.visible) 1f else 0.4f
+            val heading = headingOf(sat, at)
+            if (sat.isIss) {
+                // Ett svagt sken bakom, så att den syns mot himlen.
+                drawCircle(satelliteGlow.brush(at, 20.dp.toPx(), SkyColors.Satellite, inner = 0.22f * strength, middle = 0.08f * strength, middleAt = 0.4f), 20.dp.toPx(), at)
+                drawSpaceStation(at, 13.dp.toPx(), heading, strength)
+                label(sat.labelAt(nowMillis), SkyLabelStyles.Wanderer, "sat", SkyColors.Satellite.copy(alpha = 0.55f + 0.45f * strength), centered = false, offsetPx = 18.dp.toPx())
+            } else {
+                drawStarlink(at, 7.dp.toPx(), heading, 0.95f * strength)
+            }
+        }
         if (layers.galaxy) {
             label(andromedaLabel, SkyLabelStyles.Star, "s", SkyColors.Star.copy(alpha = 0.7f), centered = false, offsetPx = 16.dp.toPx())
         }
@@ -231,7 +276,7 @@ fun SkyOverlay(
 
         // När det valda inte syns: en pil vid kanten som visar åt vilket håll man ska vända telefonen.
         if (chosen != null && !chosenOnScreen) {
-            val d = chosen.direction
+            val d = if (chosenSatellite != null) satDirection.also { chosenSatellite.directionAt(nowMillis, it) } else chosen.direction
             camera.screenDirectionEquatorial(d[0], d[1], d[2], point)
             drawGuideArrow(guideArea, point[0], point[1], arrowPulse.value, arrowGlow)
         }

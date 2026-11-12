@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rymdstationen ISS: balken tvärs över, fyra par solpaneler och modulerna i mitten – samma siluett som på himlen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="?android:attr/colorControlNormal">
+    <!-- balken -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M1.5,11.2 L22.5,11.2 L22.5,12.8 L1.5,12.8 Z" />
+    <!-- solpaneler -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M2,4.5 L4.6,4.5 L4.6,10 L2,10 Z M5.6,4.5 L8.2,4.5 L8.2,10 L5.6,10 Z M15.8,4.5 L18.4,4.5 L18.4,10 L15.8,10 Z M19.4,4.5 L22,4.5 L22,10 L19.4,10 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M2,14 L4.6,14 L4.6,19.5 L2,19.5 Z M5.6,14 L8.2,14 L8.2,19.5 L5.6,19.5 Z M15.8,14 L18.4,14 L18.4,19.5 L15.8,19.5 Z M19.4,14 L22,14 L22,19.5 L19.4,19.5 Z" />
+    <!-- modulerna -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M10.6,7 L13.4,7 L13.4,17 L10.6,17 Z" />
+</vector>

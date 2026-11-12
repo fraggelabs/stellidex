@@ -135,8 +135,10 @@ fun ColumnScope.SearchPanelContent(
 
 /** De populära förslagen när fältet är tomt: månen och de planeter folk oftast letar efter. */
 fun popularTargets(targets: List<SearchTarget>): List<SearchTarget> {
+    val iss = targets.firstOrNull { (it.label.obj as? SkyObject.Satellite)?.noradId == ISS_NORAD_ID }
     val wanted = listOf(SolarBody.MOON, SolarBody.JUPITER, SolarBody.SATURN, SolarBody.VENUS)
-    return wanted.mapNotNull { body -> targets.firstOrNull { (it.label.obj as? SkyObject.Body)?.body == body } }
+    val bodies = wanted.mapNotNull { body -> targets.firstOrNull { (it.label.obj as? SkyObject.Body)?.body == body } }
+    return (listOfNotNull(iss) + bodies).take(4)
 }
 
 /** Ett litet gelé-piller med objektets namn, i samma färg som namnet har på himlen. */

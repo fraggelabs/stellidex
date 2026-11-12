@@ -125,7 +125,11 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
 /** Liten etikett med färgad prick: "Planet i Tvillingarna". */
 @Composable
 fun ObjectChip(details: ObjectDetails, modifier: Modifier = Modifier) {
-    val dot = if (details.kind in setOf(ObjectKind.PLANET, ObjectKind.SUN, ObjectKind.MOON)) SkyColors.Wanderer else SkyColors.Constellation
+    val dot = when (details.kind) {
+        ObjectKind.PLANET, ObjectKind.SUN, ObjectKind.MOON -> SkyColors.Wanderer
+        ObjectKind.SATELLITE -> SkyColors.Satellite
+        else -> SkyColors.Constellation
+    }
     Row(
         modifier = modifier
             // Ett litet upphöjt gelé-piller, som förslagen i sökpanelen.
@@ -197,7 +201,39 @@ private fun ObjectPicture(details: ObjectDetails, modifier: Modifier) {
         obj is SkyObject.Body -> Globe(obj.body, details.bodyState, details.title, modifier)
         details.kind == ObjectKind.CONSTELLATION -> ConstellationFigure(details.figure, modifier)
         details.kind == ObjectKind.GALAXY -> GalaxyPicture(modifier)
+        details.kind == ObjectKind.SATELLITE -> SatellitePicture(modifier)
         else -> StarPicture(details.colorIndexBV, modifier)
+    }
+}
+
+/**
+ * Så här ser en satellit ut på himlen: en stadig prick som glider fram längs en svag båge –
+ * till skillnad från en stjärna, som står still och glimtar.
+ */
+@Composable
+private fun SatellitePicture(modifier: Modifier) {
+    val progress by rememberInfiniteTransition(label = "bana").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+        label = "läge",
+    )
+    val glow = remember { com.stellidex.app.ui.GlowShader() }
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        // Bågen: från nere till vänster, upp över mitten, ner till höger.
+        fun along(t: Float) = Offset(w * (0.12f + 0.76f * t), h * (0.78f - 0.56f * (1f - (2f * t - 1f) * (2f * t - 1f))))
+        val arc = androidx.compose.ui.graphics.Path().apply {
+            moveTo(along(0f).x, along(0f).y)
+            for (i in 1..40) along(i / 40f).let { lineTo(it.x, it.y) }
+        }
+        drawPath(arc, SkyColors.Satellite.copy(alpha = 0.18f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 6.dp.toPx()))))
+        val at = along(progress)
+        val r = 26.dp.toPx()
+        drawCircle(glow.brush(at, r, SkyColors.Satellite, inner = 0.5f, middle = 0.16f, middleAt = 0.3f), r, at)
+        drawCircle(SkyColors.Satellite, 4.5.dp.toPx(), at)
+        drawCircle(Color.White, 2.dp.toPx(), at)
     }
 }
 

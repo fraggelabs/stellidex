@@ -16,6 +16,21 @@
     <string name="layer_stars">Stjärnor</string>
     <string name="layer_solar_system">Sol, måne och planeter</string>
     <string name="layer_galaxy">Galaxer</string>
+    <string name="layer_iss">Rymdstationen ISS</string>
+    <string name="layer_starlink">Starlink</string>
+    <string name="kind_satellite">Satellit</string>
+    <string name="kind_space_station">Rymdstation</string>
+    <string name="desc_iss">Den internationella rymdstationen, där astronauter bor och arbetar. Den syns som en klar, stadig prick som glider över himlen på några minuter.</string>
+    <string name="desc_starlink">En av SpaceX:s tusentals små satelliter för internet. Den syns en stund efter skymningen, medan solen fortfarande lyser på den.</string>
+    <string name="desc_satellite">En satellit i bana runt jorden.</string>
+    <string name="fact_height">Höjd</string>
+    <string name="fact_speed">Fart</string>
+    <string name="fact_visibility">Syns nu</string>
+    <string name="value_km_per_second">%1$s km/s</string>
+    <string name="value_visible_now">Ja, solbelyst mot mörk himmel</string>
+    <string name="value_in_shadow">Nej, i jordens skugga</string>
+    <string name="value_too_bright">Nej, himlen är för ljus</string>
+    <string name="value_below_horizon">Nej, under horisonten</string>
 
     <!-- Beskrivningar -->
     <string name="desc_sun">Stjärnan som allt i solsystemet kretsar kring. Titta aldrig direkt på den, inte ens genom solglasögon.</string>

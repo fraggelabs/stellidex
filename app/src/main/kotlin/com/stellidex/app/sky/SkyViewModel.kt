@@ -11,6 +11,11 @@ import com.stellidex.astro.SkyFrame
 import com.stellidex.astro.SolarBody
 import com.stellidex.astro.unitVector
 import com.stellidex.data.Layers
+import com.stellidex.data.SatelliteGroup
+import com.stellidex.astro.OrbitalElements
+import com.stellidex.astro.SatelliteLook
+import com.stellidex.astro.SatelliteSky
+import com.stellidex.astro.Sgp4
 import com.stellidex.data.UserLocation
 import com.stellidex.render.SkyScene
 import com.stellidex.render.SkySprite
@@ -66,6 +71,20 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
     fun updateLayers(change: (Layers) -> Layers) = app.layers.update(change)
 
     val nightMode: StateFlow<Boolean> = app.layers.nightMode
+
+    private val _satellites = MutableStateFlow<List<SatelliteMark>>(emptyList())
+
+    /** Satelliterna som visas på himlen just nu (ISS alltid när den är påslagen, Starlink när de syns). */
+    val satellites: StateFlow<List<SatelliteMark>> = _satellites
+
+    /** En uträknad SGP4-modell per satellit, så att den inte byggs om varje sekund. */
+    private val propagators = HashMap<Int, Pair<OrbitalElements, Sgp4>>()
+
+    /** Senaste läget för varje satellit som räknats ut, för faktan när den är vald. */
+    @Volatile
+    private var satelliteLooks: Map<Int, SatelliteInfo> = emptyMap()
+
+    private class SatelliteInfo(val name: String, val look: SatelliteLook, val dark: Boolean)
     fun setNightMode(on: Boolean) = app.layers.setNightMode(on)
 
     /** Namnetiketter för stjärnbilder (mitt i figuren). */
@@ -113,6 +132,13 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
         viewModelScope.launch(Dispatchers.Default) {
             while (isActive) {
                 tick()
+                delay(1000)
+            }
+        }
+        // Satelliterna rör sig snabbt: räkna om dem varje sekund (ritningen glider mellan uträkningarna).
+        viewModelScope.launch(Dispatchers.Default) {
+            while (isActive) {
+                runCatching { satelliteTick() }
                 delay(1000)
             }
         }
@@ -177,6 +203,54 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
         _following.value = camera.followDevice
     }
 
+    /**
+     * Satelliterna: hämta banor som saknas eller är för gamla, och räkna ut var de syns.
+     *  - ISS visas alltid när lagret är på, även under horisonten eller i skugga (svagare), så att
+     *    man kan söka fram den och följa pilen.
+     *  - Starlink visas bara när de faktiskt syns: solbelysta, mörk himmel, minst 10° upp. Annars
+     *    skulle tusentals osynliga prickar täcka himlen.
+     */
+    private fun satelliteTick() {
+        val shown = layers.value
+        val groups = buildList {
+            if (shown.iss) add(SatelliteGroup.ISS)
+            if (shown.starlink) add(SatelliteGroup.STARLINK)
+        }
+        if (groups.isEmpty()) {
+            _satellites.value = emptyList()
+            satelliteLooks = emptyMap()
+            if (selected is SkyObject.Satellite) _selection.value = null
+            return
+        }
+        val now = System.currentTimeMillis()
+        val moment = SatelliteSky.moment(now, location.value.geo)
+        val dark = moment.sunAltitudeDeg < SatelliteSky.DARK_ENOUGH_SUN_ALTITUDE_DEG
+        val marks = ArrayList<SatelliteMark>()
+        val looks = HashMap<Int, SatelliteInfo>()
+        for (group in groups) {
+            app.satellites.ensure(group)
+            for (elements in app.satellites.elements(group).value) {
+                val isIss = elements.noradId == ISS_NORAD_ID
+                val isSelected = (selected as? SkyObject.Satellite)?.noradId == elements.noradId
+                val look = SatelliteSky.look(propagator(elements), moment) ?: continue
+                val name = satelliteDisplayName(elements.name, elements.noradId)
+                val onSky = isIss || (look.visible && look.altitudeDeg >= STARLINK_MIN_ALTITUDE_DEG)
+                if (!onSky && !isSelected) continue
+                looks[elements.noradId] = SatelliteInfo(name, look, dark)
+                if (onSky) marks += SatelliteMark(SkyObject.Satellite(elements.noradId), name, isIss, look, now)
+            }
+        }
+        satelliteLooks = looks
+        _satellites.value = marks
+        (selected as? SkyObject.Satellite)?.let { _selection.value = describe(it) }
+    }
+
+    private fun propagator(elements: OrbitalElements): Sgp4 {
+        val cached = propagators[elements.noradId]
+        if (cached != null && cached.first == elements) return cached.second
+        return Sgp4(elements).also { propagators[elements.noradId] = elements to it }
+    }
+
     /** Välj ett objekt (eller null för att stänga kortet). */
     fun select(obj: SkyObject?) {
         riseSetJob?.cancel()
@@ -188,7 +262,8 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
             return
         }
         _selection.value = describe(obj)
-        if (obj is SkyObject.ConstellationFigure) return
+        // Stjärnbilder har ingen upp- och nedgång, och satelliter går över himlen på några minuter.
+        if (obj is SkyObject.ConstellationFigure || obj is SkyObject.Satellite) return
 
         // Upp- och nedgång tar några millisekunder att räkna ut – gör det i bakgrunden.
         riseSetJob = viewModelScope.launch(Dispatchers.Default) {
@@ -199,7 +274,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                 is SkyObject.Body -> SkyCalculator.riseSet(obj.body, now, where)
                 is SkyObject.Star -> SkyCalculator.riseSet(stars.raDeg[obj.index].toDouble(), stars.decDeg[obj.index].toDouble(), now, where)
                 SkyObject.AndromedaGalaxy -> SkyCalculator.riseSet(Andromeda.RA_DEG, Andromeda.DEC_DEG, now, where)
-                is SkyObject.ConstellationFigure -> return@launch
+                is SkyObject.ConstellationFigure, is SkyObject.Satellite -> return@launch
             }
             if (selected == obj) {
                 nextFullMoon = fullMoon
@@ -240,6 +315,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
      *  - Stjärna: avstånd, stjärntyp, ljusstyrka, plats bland de ljusaste, upp/ned.
      *  - Galax: avstånd, ljusstyrka, upp/ned.
      *  - Stjärnbild: ljusaste stjärna (det latinska namnet står under rubriken).
+     *  - Satellit: höjd över marken, avstånd, fart och om den syns just nu.
      * Ljusets resa visas bara inom solsystemet, där den mäts i sekunder och minuter. För stjärnor
      * och galaxer är avståndet redan i ljusår och säger samma sak.
      */
@@ -354,6 +430,32 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                 )
             }
 
+            is SkyObject.Satellite -> {
+                val info = satelliteLooks[obj.noradId] ?: return null
+                val look = info.look
+                val visibility = when {
+                    look.altitudeDeg < 0 -> SatelliteVisibility.BELOW_HORIZON
+                    !info.dark -> SatelliteVisibility.DAYLIGHT
+                    !look.sunlit -> SatelliteVisibility.IN_SHADOW
+                    else -> SatelliteVisibility.VISIBLE
+                }
+                ObjectDetails(
+                    obj = obj,
+                    title = info.name,
+                    kind = ObjectKind.SATELLITE,
+                    inConstellation = null,
+                    altitudeDeg = look.altitudeDeg,
+                    azimuthDeg = look.azimuthDeg,
+                    direction = FloatArray(3) { look.direction[it].toFloat() },
+                    facts = listOf(
+                        Fact(FactLabel.VISIBILITY, FactValue.Visibility(visibility)),
+                        Fact(FactLabel.HEIGHT, FactValue.Kilometers(look.heightKm)),
+                        Fact(FactLabel.DISTANCE, FactValue.Kilometers(look.rangeKm)),
+                        Fact(FactLabel.SPEED, FactValue.KmPerSecond(look.speedKmS)),
+                    ),
+                )
+            }
+
             SkyObject.AndromedaGalaxy -> {
                 val position = frame.horizontal(Andromeda.RA_DEG, Andromeda.DEC_DEG)
                 ObjectDetails(
@@ -396,6 +498,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
             is SkyObject.Body -> bodies.firstOrNull { it.body == obj.body }?.let { frame.horizontal(it.raDeg, it.decDeg).altitudeDeg }
             SkyObject.AndromedaGalaxy -> frame.horizontal(Andromeda.RA_DEG, Andromeda.DEC_DEG).altitudeDeg
             is SkyObject.ConstellationFigure -> null
+            is SkyObject.Satellite -> satelliteLooks[obj.noradId]?.look?.altitudeDeg
         }
     }
 
@@ -428,6 +531,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
     private companion object {
         const val SUN_RADIUS_KM = 695_700.0
+        const val STARLINK_MIN_ALTITUDE_DEG = 10.0
         const val MOON_RADIUS_KM = 1_737.4
     }
 }

@@ -16,6 +16,10 @@ data class Layers(
     val stars: Boolean = true,
     val solarSystem: Boolean = true,
     val galaxy: Boolean = true,
+    /** Rymdstationen ISS. */
+    val iss: Boolean = true,
+    /** Starlink: av från början, eftersom det kräver en större hämtning. */
+    val starlink: Boolean = false,
 )
 
 /** Sparar valda lager på enheten, så att de är kvar nästa gång appen öppnas. */
@@ -42,6 +46,8 @@ class LayerSettings(private val context: Context, private val scope: CoroutineSc
                 stars = saved[STARS] ?: true,
                 solarSystem = saved[SOLAR] ?: true,
                 galaxy = saved[GALAXY] ?: true,
+                iss = saved[ISS] ?: true,
+                starlink = saved[STARLINK] ?: false,
             )
             _nightMode.value = saved[NIGHT] ?: false
         }
@@ -57,6 +63,8 @@ class LayerSettings(private val context: Context, private val scope: CoroutineSc
                 it[STARS] = next.stars
                 it[SOLAR] = next.solarSystem
                 it[GALAXY] = next.galaxy
+                it[ISS] = next.iss
+                it[STARLINK] = next.starlink
             }
         }
     }
@@ -68,5 +76,7 @@ class LayerSettings(private val context: Context, private val scope: CoroutineSc
         val SOLAR = booleanPreferencesKey("layer_solar_system")
         val GALAXY = booleanPreferencesKey("layer_galaxy")
         val NIGHT = booleanPreferencesKey("night_mode")
+        val ISS = booleanPreferencesKey("layer_iss")
+        val STARLINK = booleanPreferencesKey("layer_starlink")
     }
 }

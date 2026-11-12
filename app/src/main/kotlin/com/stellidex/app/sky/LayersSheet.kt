@@ -17,7 +17,7 @@ import com.stellidex.data.Layers
 /**
  * Filterpanelens innehåll: vad som visas på himlen, en rad per sak med en strömbrytare.
  * Bara det som syns på himlen – inga andra inställningar. Valen sparas till nästa gång.
- * Satelliter och Vintergatan hamnar här när de byggs.
+ * Vintergatan hamnar här när den byggs.
  */
 @Composable
 fun ColumnScope.LayersPanelContent(layers: Layers, onChange: ((Layers) -> Layers) -> Unit) {
@@ -43,5 +43,11 @@ fun ColumnScope.LayersPanelContent(layers: Layers, onChange: ((Layers) -> Layers
     }
     JellyToggleRow(R.drawable.ic_galaxy, stringResource(R.string.layer_galaxy), layers.galaxy) {
         onChange { it.copy(galaxy = !it.galaxy) }
+    }
+    JellyToggleRow(R.drawable.ic_satellite, stringResource(R.string.layer_iss), layers.iss) {
+        onChange { it.copy(iss = !it.iss) }
+    }
+    JellyToggleRow(R.drawable.ic_starlink, stringResource(R.string.layer_starlink), layers.starlink) {
+        onChange { it.copy(starlink = !it.starlink) }
     }
 }

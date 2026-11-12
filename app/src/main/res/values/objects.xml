@@ -16,6 +16,21 @@
     <string name="layer_stars">Stars</string>
     <string name="layer_solar_system">Sun, Moon and planets</string>
     <string name="layer_galaxy">Galaxies</string>
+    <string name="layer_iss">Space station (ISS)</string>
+    <string name="layer_starlink">Starlink</string>
+    <string name="kind_satellite">Satellite</string>
+    <string name="kind_space_station">Space station</string>
+    <string name="desc_iss">The International Space Station, where astronauts live and work. It looks like a bright, steady dot that glides across the sky in a few minutes.</string>
+    <string name="desc_starlink">One of SpaceX\'s thousands of small internet satellites. You can see it for a while after dusk, while the sun still shines on it.</string>
+    <string name="desc_satellite">A satellite orbiting the Earth.</string>
+    <string name="fact_height">Height</string>
+    <string name="fact_speed">Speed</string>
+    <string name="fact_visibility">Visible now</string>
+    <string name="value_km_per_second">%1$s km/s</string>
+    <string name="value_visible_now">Yes, sunlit in a dark sky</string>
+    <string name="value_in_shadow">No, in the Earth\'s shadow</string>
+    <string name="value_too_bright">No, the sky is too bright</string>
+    <string name="value_below_horizon">No, below the horizon</string>
 
     <!-- Descriptions -->
     <string name="desc_sun">The star everything in the solar system orbits. Never look straight at it, not even through sunglasses.</string>

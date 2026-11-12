@@ -55,6 +55,9 @@ object SkyColors {
     /** Sol, måne och planeter på himlen. */
     val Wanderer = Color(0xFFF3D79C)
 
+    /** Satelliter: kallt, isblått vitt – byggt av människor, inte en stjärna eller planet. */
+    val Satellite = Color(0xFFBFE6F5)
+
     val OnSurface = Color(0xFFEDEBFC)
     val OnSurfaceVariant = Color(0xFFC9C5F5)
     val Muted = Color(0xFF8C89C4)

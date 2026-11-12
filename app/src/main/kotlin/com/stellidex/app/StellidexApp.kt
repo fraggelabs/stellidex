@@ -6,6 +6,7 @@ import com.stellidex.catalog.Constellation
 import com.stellidex.catalog.StarCatalog
 import com.stellidex.data.LayerSettings
 import com.stellidex.data.LocationRepository
+import com.stellidex.data.SatelliteRepository
 import com.stellidex.sensors.DeviceOrientationSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,9 @@ class StellidexApp : Application() {
     val locations: LocationRepository by lazy { LocationRepository(this, applicationScope) }
 
     val layers: LayerSettings by lazy { LayerSettings(this, applicationScope) }
+
+    /** Satelliternas banor från CelesTrak, sparade på telefonen. */
+    val satellites: SatelliteRepository by lazy { SatelliteRepository(this, applicationScope) }
 
     /** Namn på himlaobjekt för ett språk ("sv" ger svenska, allt annat engelska). */
     fun loadNames(languageCode: String): Map<String, String> =

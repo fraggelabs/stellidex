@@ -28,12 +28,14 @@ fun kindLabel(kind: ObjectKind): String = stringResource(
         ObjectKind.MOON -> R.string.kind_moon
         ObjectKind.GALAXY -> R.string.kind_galaxy
         ObjectKind.CONSTELLATION -> R.string.kind_constellation
+        ObjectKind.SATELLITE -> R.string.kind_satellite
     },
 )
 
 /** Raden ovanför namnet, t.ex. "Planet i Tvillingarna" eller "Stjärnbild i djurkretsen". */
 @Composable
 fun chipText(details: ObjectDetails): String = when {
+    (details.obj as? SkyObject.Satellite)?.noradId == ISS_NORAD_ID -> stringResource(R.string.kind_space_station)
     details.kind == ObjectKind.CONSTELLATION && details.isZodiac -> stringResource(R.string.chip_zodiac)
     details.inConstellation != null -> stringResource(R.string.chip_in_constellation, kindLabel(details.kind), details.inConstellation)
     else -> kindLabel(details.kind)
@@ -58,6 +60,13 @@ fun description(details: ObjectDetails): String {
             },
         )
         obj == SkyObject.AndromedaGalaxy -> stringResource(R.string.desc_m31)
+        obj is SkyObject.Satellite -> stringResource(
+            when {
+                obj.noradId == ISS_NORAD_ID -> R.string.desc_iss
+                details.title.startsWith("Starlink") -> R.string.desc_starlink
+                else -> R.string.desc_satellite
+            },
+        )
         details.kind == ObjectKind.CONSTELLATION ->
             stringResource(if (details.isZodiac) R.string.desc_constellation_zodiac else R.string.desc_constellation)
         else -> starDescription(details)
@@ -164,6 +173,9 @@ fun factLabel(label: FactLabel): String = stringResource(
         FactLabel.LATIN_NAME -> R.string.fact_latin_name
         FactLabel.BRIGHTEST_STAR -> R.string.fact_brightest_star
         FactLabel.GALAXY_TYPE -> R.string.kind_galaxy
+        FactLabel.HEIGHT -> R.string.fact_height
+        FactLabel.SPEED -> R.string.fact_speed
+        FactLabel.VISIBILITY -> R.string.fact_visibility
     },
 )
 
@@ -214,6 +226,15 @@ fun factValue(value: FactValue): String {
         is FactValue.SpectralType -> (starTypeWords(value.code)?.replaceFirstChar { it.titlecase(locale) } ?: "") +
             " (${value.code.substringBefore(' ')})"
         is FactValue.BrightnessRank -> stringResource(R.string.value_rank, value.rank)
+        is FactValue.KmPerSecond -> stringResource(R.string.value_km_per_second, num(value.kmPerSecond, 1))
+        is FactValue.Visibility -> stringResource(
+            when (value.state) {
+                SatelliteVisibility.VISIBLE -> R.string.value_visible_now
+                SatelliteVisibility.IN_SHADOW -> R.string.value_in_shadow
+                SatelliteVisibility.DAYLIGHT -> R.string.value_too_bright
+                SatelliteVisibility.BELOW_HORIZON -> R.string.value_below_horizon
+            },
+        )
         is FactValue.Text -> value.text
         FactValue.NeverSets -> stringResource(R.string.value_never_sets)
         FactValue.NeverRises -> stringResource(R.string.value_never_rises)

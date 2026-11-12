@@ -15,9 +15,15 @@ sealed interface SkyObject {
     data class ConstellationFigure(val index: Int) : SkyObject
 
     data object AndromedaGalaxy : SkyObject
+
+    /** En satellit (ISS eller Starlink); [noradId] är dess nummer i satellitkatalogen. */
+    data class Satellite(val noradId: Int) : SkyObject
 }
 
-enum class ObjectKind { STAR, PLANET, SUN, MOON, GALAXY, CONSTELLATION }
+enum class ObjectKind { STAR, PLANET, SUN, MOON, GALAXY, CONSTELLATION, SATELLITE }
+
+/** Kan man se satelliten just nu, och om inte – varför? */
+enum class SatelliteVisibility { VISIBLE, IN_SHADOW, DAYLIGHT, BELOW_HORIZON }
 
 /**
  * Ett faktavärde. Texten sätts ihop i gränssnittet, så att samma data kan visas på båda språken.
@@ -55,6 +61,9 @@ sealed interface FactValue {
     /** Plats i listan över himlens ljusaste stjärnor (1 = Sirius). */
     data class BrightnessRank(val rank: Int) : FactValue
 
+    data class KmPerSecond(val kmPerSecond: Double) : FactValue
+    data class Visibility(val state: SatelliteVisibility) : FactValue
+
     data class Text(val text: String) : FactValue
     data object NeverSets : FactValue
     data object NeverRises : FactValue
@@ -63,7 +72,7 @@ sealed interface FactValue {
 enum class FactLabel {
     DISTANCE, LIGHT_TRAVEL, DIAMETER, MASS, DAY_LENGTH, YEAR_LENGTH, ORBIT_EARTH, MOONS, TEMPERATURE,
     BRIGHTNESS, STAR_TYPE, BRIGHTNESS_RANK, ILLUMINATED, NEXT_FULL_MOON, AGE, RISES, SETS, RISE_SET,
-    LATIN_NAME, BRIGHTEST_STAR, GALAXY_TYPE,
+    LATIN_NAME, BRIGHTEST_STAR, GALAXY_TYPE, HEIGHT, SPEED, VISIBILITY,
 }
 
 data class Fact(val label: FactLabel, val value: FactValue)
