@@ -16,6 +16,10 @@ gång en ny datakälla eller ett nytt bibliotek läggs till.
 | Astronomiberäkningar | Astronomy Engine, Don Cross | MIT | Ta med copyright-raden + MIT-texten på Om-skärmen | Läst i original (LICENSE) |
 | AndroidX, Compose, Material 3, Navigation 3, Kotlin, kotlinx, OkHttp | Google / JetBrains / Square | Apache 2.0 | Licenslista på Om-skärmen | Standard |
 | Ortnamn för manuellt platsval (36 629 orter: alla med minst 15 000 invånare, i Norden från 1 000) | GeoNames (`cities15000`, `cities1000`, `admin1CodesASCII`) | CC BY 4.0 | Ange GeoNames där namnen visas (görs i platsvalet) och på Om-skärmen | Läst i original (readme.txt) |
+| Planettexturer för 3D-kloten (sol, måne, åtta planeter, Saturnus ringar) | Solar System Scope (solarsystemscope.com/textures), nedskalade till 1024 px | CC BY 4.0 | Ange Solar System Scope på Om-skärmen | Läst på källans sida |
+| Typsnitt: Nunito | Google Fonts (The Nunito Project Authors) | SIL Open Font License 1.1 | Licenstexten följer med (`licenses/`) och visas på Om-skärmen | Läst i original (OFL.txt) |
+| Stjärntyper (spektralklass) | ESA Hipparcos, via VizieR, kolumnen SpType | Som Hipparcos ovan | – | Som Hipparcos ovan |
+| Fakta om sol, måne och planeter | NASA Planetary Fact Sheet | Amerikansk myndighetsdata (fakta) | Ange NASA som källa | Värden från allmänt kända uppgifter; kontrollera mot faktabladet före lansering |
 | Google Play services (plats/riktning), Play Billing | Google | Googles villkor för Play-SDK:er | Deklareras i Play Data safety | Läses i etapp 2–3 |
 
 ## Planerade (inte i bruk än – villkoren ska läsas i original när de tas i bruk)

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texter om himlaobjekten: beskrivningar, fakta och värden. -->
+<resources>
+    <!-- Raden ovanför namnet: "Planet i Tvillingarna" -->
+    <string name="chip_in_constellation">%1$s i %2$s</string>
+    <string name="chip_zodiac">Stjärnbild i djurkretsen</string>
+    <string name="kind_sun_long">Vår stjärna</string>
+
+    <string name="action_read_more">Läs mer om %1$s</string>
+    <string name="back_to_sky">Tillbaka till himlen</string>
+    <string name="globe_hint">Dra för att snurra</string>
+    <string name="action_layers">Visa på himlen</string>
+    <string name="layers_title">Visa på himlen</string>
+    <string name="layer_constellation_lines">Stjärnbilder</string>
+    <string name="layer_constellation_names">Namn på stjärnbilder</string>
+    <string name="layer_stars">Stjärnor</string>
+    <string name="layer_solar_system">Sol, måne och planeter</string>
+    <string name="layer_galaxy">Galaxer</string>
+
+    <!-- Beskrivningar -->
+    <string name="desc_sun">Stjärnan som allt i solsystemet kretsar kring. Titta aldrig direkt på den, inte ens genom solglasögon.</string>
+    <string name="desc_moon">Jordens enda naturliga måne. Den vänder alltid samma sida mot oss, så mönstret av mörka slätter ser likadant ut varje natt.</string>
+    <string name="desc_mercury">Den minsta planeten och den som ligger närmast solen. Syns bara lågt i skymningen eller gryningen.</string>
+    <string name="desc_venus">Det ljusaste på himlen efter solen och månen. Täta moln reflekterar solljuset, och därför kallas den ofta aftonstjärnan eller morgonstjärnan.</string>
+    <string name="desc_mars">Den röda planeten. Färgen kommer från järnoxid, alltså rost, i stoft och sand på ytan.</string>
+    <string name="desc_jupiter">Solsystemets största planet. Den lyser stadigt och blinkar inte som stjärnorna, eftersom den är en liten skiva och inte en punkt.</string>
+    <string name="desc_saturn">Planeten med de stora ringarna av is och sten. I ett litet teleskop syns ringarna redan vid 25 gångers förstoring.</string>
+    <string name="desc_uranus">En isjätte som ligger på sidan och rullar fram i sin bana. Precis på gränsen för vad man kan se med blotta ögat.</string>
+    <string name="desc_neptune">Den yttersta planeten. För svag för blotta ögat, men syns som en blå prick i en bra kikare.</string>
+    <string name="desc_m31">Den närmaste stora galaxen och det mest avlägsna man kan se med blotta ögat. Syns som en svag, avlång dimfläck en mörk natt.</string>
+    <string name="desc_constellation">En av de 88 stjärnbilder som himlen är indelad i.</string>
+    <string name="desc_constellation_zodiac">En av de tolv stjärnbilderna i djurkretsen. Solen, månen och planeterna vandrar genom dem.</string>
+    <string name="desc_star_rank_1">Den ljusaste stjärnan på natthimlen.</string>
+    <string name="desc_star_rank_2">Den näst ljusaste stjärnan på natthimlen.</string>
+    <string name="desc_star_rank">Den %1$s ljusaste stjärnan på natthimlen.</string>
+    <string name="desc_star_type">Det är en %1$s.</string>
+    <string name="desc_star_far">Ljuset du ser från den har färdats i %1$s år.</string>
+
+    <!-- Stjärntyper: färg och storleksklass -->
+    <string name="star_color_blue">blåvit</string>
+    <string name="star_color_white">vit</string>
+    <string name="star_color_yellow_white">gulvit</string>
+    <string name="star_color_yellow">gul</string>
+    <string name="star_color_orange">orange</string>
+    <string name="star_color_red">röd</string>
+    <string name="star_class_supergiant">superjätte</string>
+    <string name="star_class_bright_giant">ljusstark jätte</string>
+    <string name="star_class_giant">jätte</string>
+    <string name="star_class_subgiant">underjätte</string>
+    <string name="star_class_main">huvudseriestjärna</string>
+    <string name="star_class_unknown">stjärna</string>
+    <!-- "röd superjätte (M2Ib)" -->
+    <string name="star_type_format">%1$s %2$s</string>
+
+    <!-- Faktarubriker -->
+    <string name="fact_light_travel">Ljusets resa hit</string>
+    <string name="fact_diameter">Diameter</string>
+    <string name="fact_mass">Massa</string>
+    <string name="fact_day_length">Ett dygn</string>
+    <string name="fact_year_length">Ett varv runt solen</string>
+    <string name="fact_orbit_earth">Ett varv runt jorden</string>
+    <string name="fact_moons">Månar</string>
+    <string name="fact_temperature">Medeltemperatur</string>
+    <string name="fact_star_type">Stjärntyp</string>
+    <string name="fact_brightness_rank">Bland de ljusaste</string>
+    <string name="fact_next_full_moon">Nästa fullmåne</string>
+    <string name="fact_age">Ålder</string>
+    <string name="fact_latin_name">Latinskt namn</string>
+    <string name="fact_brightest_star">Ljusaste stjärna</string>
+
+    <!-- Värden -->
+    <string name="value_seconds">%1$s sekunder</string>
+    <string name="value_minutes">%1$s minuter</string>
+    <string name="value_hours">%1$s timmar</string>
+    <string name="value_days">%1$s dygn</string>
+    <string name="value_years">%1$s år</string>
+    <string name="value_light_left_in_year">Ljuset lämnade den år %1$d</string>
+    <string name="value_light_years_ago">I %1$s år</string>
+    <string name="value_earth_masses">%1$s × jordens</string>
+    <string name="value_count_at_least">Minst %1$d</string>
+    <string name="value_celsius">%1$d °C</string>
+    <string name="value_billion_years">%1$s miljarder år</string>
+    <string name="value_rank">Nr %1$d på himlen</string>
+</resources>

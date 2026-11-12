@@ -11,6 +11,7 @@ import com.stellidex.astro.SkyFrame
 import com.stellidex.astro.SolarBody
 import com.stellidex.astro.unitVector
 import com.stellidex.catalog.PlaceMatch
+import com.stellidex.data.Layers
 import com.stellidex.data.UserLocation
 import com.stellidex.render.SkyScene
 import com.stellidex.render.SkySprite
@@ -25,6 +26,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.atan
+import kotlin.math.roundToInt
+import com.stellidex.astro.SPEED_OF_LIGHT_KM_S
+import com.stellidex.astro.SolarSystemFacts
 
 /**
  * Himmelsvyns "hjärna": håller reda på tid, plats, var planeterna står och vilket objekt som är valt.
@@ -58,7 +62,9 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
     private val _following = MutableStateFlow(camera.followDevice)
     val following: StateFlow<Boolean> = _following
 
-    val showConstellationLines = MutableStateFlow(true)
+    val layers: StateFlow<Layers> = app.layers.layers
+
+    fun updateLayers(change: (Layers) -> Layers) = app.layers.update(change)
 
     /** Namnetiketter för stjärnbilder (mitt i figuren). */
     val constellationLabels: List<SkyLabel> = constellations.mapIndexed { index, c ->
@@ -95,6 +101,10 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
     private var selectedRiseSet: RiseSet? = null
     private var riseSetKnown = false
     private var riseSetJob: Job? = null
+    private var nextFullMoon: Long? = null
+
+    /** Spektralklass per stjärna ("hip:27989" → "M2Ib"). */
+    private val spectral: Map<String, String> by lazy { app.loadSpectralTypes() }
 
     init {
         // Klockan: räkna om himlen en gång per sekund. (Himlen vrider sig 0,004° per sekund.)
@@ -182,6 +192,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
         riseSetJob = viewModelScope.launch(Dispatchers.Default) {
             val now = System.currentTimeMillis()
             val where = location.value.geo
+            val fullMoon = if (obj == SkyObject.Body(SolarBody.MOON)) SkyCalculator.nextMoonPhase(180.0, now) else null
             val result = when (obj) {
                 is SkyObject.Body -> SkyCalculator.riseSet(obj.body, now, where)
                 is SkyObject.Star -> SkyCalculator.riseSet(stars.raDeg[obj.index].toDouble(), stars.decDeg[obj.index].toDouble(), now, where)
@@ -189,6 +200,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                 is SkyObject.ConstellationFigure -> return@launch
             }
             if (selected == obj) {
+                nextFullMoon = fullMoon
                 selectedRiseSet = result
                 riseSetKnown = true
                 _selection.value = describe(obj)
@@ -220,6 +232,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
     private fun describe(obj: SkyObject): ObjectDetails? {
         val frame = frame ?: return null
+        val riseSetFacts = riseSetFacts()
         return when (obj) {
             is SkyObject.Star -> {
                 val i = obj.index
@@ -227,21 +240,32 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                 val dec = stars.decDeg[i].toDouble()
                 val position = frame.horizontal(ra, dec)
                 val hip = stars.hip[i]
-                val name = names["hip:$hip"]
-                val distance = stars.distanceLightYears[i]
+                val lightYears = stars.distanceLightYears[i].toDouble()
+                val type = spectral["hip:$hip"]?.takeIf(::isReliableSpectralType)
+                // Katalogen är sorterad ljusast först, så platsen i listan är stjärnans rang.
+                val rank = i + 1
+                val facts = buildList {
+                    if (!lightYears.isNaN()) {
+                        add(Fact(FactLabel.DISTANCE, FactValue.LightYears(lightYears)))
+                        add(Fact(FactLabel.LIGHT_TRAVEL, lightLeft(lightYears)))
+                    }
+                    add(Fact(FactLabel.BRIGHTNESS, FactValue.Magnitude(stars.magnitude[i].toDouble())))
+                    if (type != null) add(Fact(FactLabel.STAR_TYPE, FactValue.SpectralType(type)))
+                    if (rank <= 100) add(Fact(FactLabel.BRIGHTNESS_RANK, FactValue.BrightnessRank(rank)))
+                    addAll(riseSetFacts)
+                }
                 ObjectDetails(
                     obj = obj,
-                    title = name ?: "HIP $hip",
+                    title = names["hip:$hip"] ?: "HIP $hip",
                     kind = ObjectKind.STAR,
-                    secondary = if (name != null) "HIP $hip" else null,
-                    magnitude = stars.magnitude[i].toDouble(),
-                    distance = if (distance.isNaN()) null else Distance.LightYears(distance.toDouble()),
-                    riseSet = selectedRiseSet,
-                    riseSetKnown = riseSetKnown,
+                    inConstellation = constellationName(ra, dec),
                     altitudeDeg = position.altitudeDeg,
                     azimuthDeg = position.azimuthDeg,
-                    illuminatedFraction = null,
                     direction = floatVector(ra, dec),
+                    facts = facts,
+                    colorIndexBV = stars.colorIndexBV[i],
+                    brightnessRank = rank,
+                    spectralType = type,
                 )
             }
 
@@ -249,6 +273,29 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                 val state = bodies.firstOrNull { it.body == obj.body } ?: return null
                 val position = frame.horizontal(state.raDeg, state.decDeg)
                 val km = state.distanceAu * KM_PER_AU
+                val known = SolarSystemFacts.facts.getValue(obj.body)
+                val facts = buildList {
+                    add(Fact(FactLabel.DISTANCE, if (obj.body == SolarBody.MOON) FactValue.Kilometers(km) else FactValue.MillionKilometers(km / 1e6)))
+                    add(Fact(FactLabel.LIGHT_TRAVEL, FactValue.LightSeconds(km / SPEED_OF_LIGHT_KM_S)))
+                    if (obj.body == SolarBody.MOON) {
+                        add(Fact(FactLabel.ILLUMINATED, FactValue.Percent((state.illuminatedFraction * 100).roundToInt())))
+                        nextFullMoon?.let { add(Fact(FactLabel.NEXT_FULL_MOON, FactValue.Date(it))) }
+                    }
+                    add(Fact(FactLabel.DIAMETER, FactValue.Kilometers(known.diameterKm)))
+                    add(Fact(FactLabel.MASS, FactValue.EarthMasses(known.massEarths)))
+                    when (obj.body) {
+                        SolarBody.SUN -> add(Fact(FactLabel.AGE, FactValue.BillionYears(SolarSystemFacts.SUN_AGE_BILLION_YEARS)))
+                        SolarBody.MOON -> add(Fact(FactLabel.ORBIT_EARTH, FactValue.Days(known.orbitDays)))
+                        else -> {
+                            add(Fact(FactLabel.DAY_LENGTH, dayLength(known.rotationHours)))
+                            add(Fact(FactLabel.YEAR_LENGTH, FactValue.Days(known.orbitDays)))
+                            add(Fact(FactLabel.MOONS, FactValue.Count(known.moons, known.moonsAtLeast)))
+                        }
+                    }
+                    known.meanTemperatureC?.let { add(Fact(FactLabel.TEMPERATURE, FactValue.Celsius(it))) }
+                    add(Fact(FactLabel.BRIGHTNESS, FactValue.Magnitude(state.magnitude)))
+                    addAll(riseSetFacts)
+                }
                 ObjectDetails(
                     obj = obj,
                     title = names[obj.body.nameId] ?: obj.body.name,
@@ -257,36 +304,43 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                         SolarBody.MOON -> ObjectKind.MOON
                         else -> ObjectKind.PLANET
                     },
-                    secondary = null,
-                    magnitude = state.magnitude,
-                    distance = if (obj.body == SolarBody.MOON) Distance.Kilometers(km) else Distance.MillionKilometers(km / 1e6),
-                    riseSet = selectedRiseSet,
-                    riseSetKnown = riseSetKnown,
+                    inConstellation = constellationName(state.raDeg, state.decDeg),
                     altitudeDeg = position.altitudeDeg,
                     azimuthDeg = position.azimuthDeg,
-                    illuminatedFraction = if (obj.body == SolarBody.MOON) state.illuminatedFraction else null,
                     direction = floatVector(state.raDeg, state.decDeg),
+                    facts = facts,
+                    bodyState = state,
                 )
             }
 
             is SkyObject.ConstellationFigure -> {
                 val c = constellations[obj.index]
                 val position = frame.horizontal(c.labelRaDeg.toDouble(), c.labelDecDeg.toDouble())
-                val latin = latinNames[c.nameId]
                 val title = names[c.nameId] ?: c.abbreviation
+                // Ljusaste namngivna stjärnan bland figurens hörn.
+                val brightest = c.lineHipPairs.toSet()
+                    .map { stars.indexOfHip(it) }
+                    .filter { it >= 0 && isNamedStar[it] }
+                    .minByOrNull { stars.magnitude[it] }
+                    ?.let { names["hip:${stars.hip[it]}"] }
+                val facts = buildList {
+                    latinNames[c.nameId]?.takeIf { it != title }?.let { add(Fact(FactLabel.LATIN_NAME, FactValue.Text(it))) }
+                    brightest?.let { add(Fact(FactLabel.BRIGHTEST_STAR, FactValue.Text(it))) }
+                }
                 ObjectDetails(
                     obj = obj,
                     title = title,
                     kind = ObjectKind.CONSTELLATION,
-                    secondary = latin?.takeIf { it != title },
-                    magnitude = null,
-                    distance = null,
-                    riseSet = null,
-                    riseSetKnown = false,
+                    inConstellation = null,
+                    isZodiac = c.abbreviation in ZODIAC,
                     altitudeDeg = position.altitudeDeg,
                     azimuthDeg = position.azimuthDeg,
-                    illuminatedFraction = null,
                     direction = floatVector(c.labelRaDeg.toDouble(), c.labelDecDeg.toDouble()),
+                    facts = facts,
+                    figure = c.lineHipPairs.map { hip ->
+                        val s = stars.indexOfHip(hip)
+                        floatVector(stars.raDeg[s].toDouble(), stars.decDeg[s].toDouble())
+                    },
                 )
             }
 
@@ -296,19 +350,60 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                     obj = obj,
                     title = names[Andromeda.NAME_ID] ?: "M31",
                     kind = ObjectKind.GALAXY,
-                    secondary = "M31",
-                    magnitude = Andromeda.MAGNITUDE,
-                    distance = Distance.MillionLightYears(Andromeda.DISTANCE_MILLION_LY),
-                    riseSet = selectedRiseSet,
-                    riseSetKnown = riseSetKnown,
+                    inConstellation = constellationName(Andromeda.RA_DEG, Andromeda.DEC_DEG),
                     altitudeDeg = position.altitudeDeg,
                     azimuthDeg = position.azimuthDeg,
-                    illuminatedFraction = null,
                     direction = floatVector(Andromeda.RA_DEG, Andromeda.DEC_DEG),
+                    facts = buildList {
+                        add(Fact(FactLabel.DISTANCE, FactValue.MillionLightYears(Andromeda.DISTANCE_MILLION_LY)))
+                        add(Fact(FactLabel.LIGHT_TRAVEL, FactValue.LightYearsAgo(Andromeda.DISTANCE_MILLION_LY * 1e6)))
+                        add(Fact(FactLabel.BRIGHTNESS, FactValue.Magnitude(Andromeda.MAGNITUDE)))
+                        addAll(riseSetFacts)
+                    },
                 )
             }
         }
     }
+
+    /** Upp- och nedgång, när de är uträknade. Tom lista medan beräkningen pågår. */
+    private fun riseSetFacts(): List<Fact> {
+        if (!riseSetKnown) return emptyList()
+        val rs = selectedRiseSet
+        if (rs?.riseEpochMillis == null && rs?.setEpochMillis == null) {
+            // Ingen uppgång eller nedgång inom ett dygn: cirkumpolär eller ständigt under horisonten.
+            val above = selected?.let { altitudeOf(it) }?.let { it > 0 } ?: true
+            return listOf(Fact(FactLabel.RISE_SET, if (above) FactValue.NeverSets else FactValue.NeverRises))
+        }
+        return buildList {
+            rs.riseEpochMillis?.let { add(Fact(FactLabel.RISES, FactValue.Clock(it))) }
+            rs.setEpochMillis?.let { add(Fact(FactLabel.SETS, FactValue.Clock(it))) }
+        }
+    }
+
+    private fun altitudeOf(obj: SkyObject): Double? {
+        val frame = frame ?: return null
+        return when (obj) {
+            is SkyObject.Star -> frame.horizontal(stars.raDeg[obj.index].toDouble(), stars.decDeg[obj.index].toDouble()).altitudeDeg
+            is SkyObject.Body -> bodies.firstOrNull { it.body == obj.body }?.let { frame.horizontal(it.raDeg, it.decDeg).altitudeDeg }
+            SkyObject.AndromedaGalaxy -> frame.horizontal(Andromeda.RA_DEG, Andromeda.DEC_DEG).altitudeDeg
+            is SkyObject.ConstellationFigure -> null
+        }
+    }
+
+    /** "Ljuset lämnade stjärnan år 1983" för närliggande stjärnor, annars "för X år sedan". */
+    private fun lightLeft(lightYears: Double): FactValue {
+        val year = java.time.Year.now().value - lightYears.roundToInt()
+        return if (lightYears < 1500) FactValue.LightLeftInYear(year) else FactValue.LightYearsAgo(lightYears)
+    }
+
+    /** Korta dygn visas i timmar, långa i jorddygn. */
+    private fun dayLength(rotationHours: Double): FactValue {
+        val hours = kotlin.math.abs(rotationHours)
+        return if (hours < 48) FactValue.Hours(hours) else FactValue.Days(hours / 24.0)
+    }
+
+    private fun constellationName(raDeg: Double, decDeg: Double): String? =
+        names["con:${SkyCalculator.constellationOf(raDeg, decDeg)}"]
 
     private fun floatVector(raDeg: Double, decDeg: Double): FloatArray =
         unitVector(raDeg, decDeg).let { floatArrayOf(it[0].toFloat(), it[1].toFloat(), it[2].toFloat()) }

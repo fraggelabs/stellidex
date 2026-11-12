@@ -51,6 +51,9 @@ class FrameCamera(
     /** Riktningen vi tittar åt just nu, som (öster, norr, upp). */
     fun forwardWorld(): FloatArray = floatArrayOf(-worldToEye[6], -worldToEye[7], -worldToEye[8])
 
+    /** Riktningen vi tittar åt just nu, i stjärnkatalogens koordinater (RA/Dec som enhetsvektor). */
+    fun forwardEquatorial(): FloatArray = floatArrayOf(-equatorialToEye[6], -equatorialToEye[7], -equatorialToEye[8])
+
     /** Väderstrecket vi tittar mot, i grader medurs från norr (0 = N, 90 = Ö). */
     fun headingDeg(): Float {
         val heading = Math.toDegrees(atan2(-worldToEye[6].toDouble(), -worldToEye[7].toDouble())).toFloat()

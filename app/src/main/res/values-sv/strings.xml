@@ -2,8 +2,10 @@
     <string name="app_name">Stellidex</string>
 
     <string name="close">Stäng</string>
+    <string name="back">Tillbaka</string>
     <string name="action_constellations">Visa stjärnbilder</string>
     <string name="action_follow_device">Följ telefonen</string>
+    <string name="action_follow_short">Följer</string>
     <string name="action_settings">Inställningar</string>
 
     <string name="settings_title">Inställningar</string>

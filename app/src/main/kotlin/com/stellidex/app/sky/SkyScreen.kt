@@ -1,59 +1,57 @@
 package com.stellidex.app.sky
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconToggleButton
-import androidx.compose.material3.HorizontalFloatingToolbar
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalFloatingToolbar
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -61,23 +59,33 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stellidex.app.R
+import com.stellidex.app.ui.SkyShapes
+import com.stellidex.astro.RAD_TO_DEG
+import com.stellidex.astro.SkyCalculator
 import com.stellidex.render.FrameCamera
 import com.stellidex.render.SkyGlView
 import com.stellidex.render.SkyRenderer
 import com.stellidex.sensors.HeadingQuality
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.roundToInt
 
 /**
- * Appens huvudskärm: himlen kant-i-kant med ett tunt lager kontroller ovanpå.
+ * Appens huvudskärm: himlen kant-i-kant med några få runda knappar i hörnen, som i Google Maps.
  *
- * Lager nerifrån och upp: OpenGL-ytan → etiketter och sikte → gester → knappar, chips och kort.
+ *  - Uppe till vänster: kompassen (vart man tittar). Uppe till höger: filter och meny.
+ *  - Nere till höger: följ telefonen.
+ *  - Stjärnbilden mitt i bild tonas upp mjukt medan man rör telefonen.
+ *  - Trycker man på något glider ett ark upp med det viktigaste; drar man arket uppåt kommer all fakta.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SkyScreen(viewModel: SkyViewModel) {
+fun SkyScreen(viewModel: SkyViewModel, onOpenSettings: () -> Unit) {
     val density = LocalDensity.current
     val view = LocalView.current
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
     val renderer = remember {
@@ -89,12 +97,17 @@ fun SkyScreen(viewModel: SkyViewModel) {
     val bodyLabels by viewModel.bodyLabels.collectAsStateWithLifecycle()
     val selection by viewModel.selection.collectAsStateWithLifecycle()
     val following by viewModel.following.collectAsStateWithLifecycle()
-    val showLines by viewModel.showConstellationLines.collectAsStateWithLifecycle()
+    val layers by viewModel.layers.collectAsStateWithLifecycle()
     val headingQuality by viewModel.headingQuality.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
 
     LaunchedEffect(scene) { renderer.scene = scene }
-    LaunchedEffect(showLines) { renderer.showConstellationLines = showLines }
+    LaunchedEffect(layers) {
+        renderer.showConstellationLines = layers.constellationLines
+        renderer.showStars = layers.stars
+        renderer.showSolarSystem = layers.solarSystem
+        renderer.showGalaxy = layers.galaxy
+    }
 
     // Skärmens rotation behövs för att tolka sensorerna rätt (se DeviceOrientationSource).
     val configuration = LocalConfiguration.current
@@ -135,187 +148,232 @@ fun SkyScreen(viewModel: SkyViewModel) {
     LaunchedEffect(headingQuality) {
         if (headingQuality == HeadingQuality.GOOD) showCalibration = false
     }
+    var showLayers by rememberSaveable { mutableStateOf(false) }
+    // Var knapparna sitter på skärmen, så att panelerna kan växa ut ur dem.
+    var layersAnchor by remember { mutableStateOf<Rect?>(null) }
+    var calibrationAnchor by remember { mutableStateOf<Rect?>(null) }
 
     val placedLabels = remember { ArrayList<PlacedLabel>() }
     val compassShort = stringArrayResource(R.array.compass_short).toList()
     val compassWords = stringArrayResource(R.array.compass_directions).toList()
-    val topInsetPx = WindowInsets.safeDrawing.getTop(density)
-    var showSettings by rememberSaveable { mutableStateOf(false) }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 840.dp
-        val landscape = maxWidth > maxHeight
+    // Varje bildruta: vilken stjärnbild ligger mitt i bild, och åt vilket väderstreck tittar vi?
+    // Stjärnbilden avgörs av IAU:s officiella gränser, precis som i en stjärnatlas.
+    var heading by remember { mutableFloatStateOf(0f) }
+    var centerConstellation by remember { mutableIntStateOf(-1) }
+    val indexByAbbreviation = remember { viewModel.constellations.withIndex().associate { it.value.abbreviation to it.index } }
+    LaunchedEffect(Unit) {
+        var lastLookup = 0L
+        while (true) {
+            val now = withFrameNanos { it }
+            val camera = renderer.frameCamera ?: continue
+            val h = camera.headingDeg()
+            if (abs(h - heading) >= 1f) heading = h
+            if (now - lastLookup > 100_000_000L) { // tio gånger i sekunden räcker
+                lastLookup = now
+                val f = camera.forwardEquatorial()
+                val ra = (atan2(f[1].toDouble(), f[0].toDouble()) * RAD_TO_DEG + 360.0) % 360.0
+                val dec = asin(f[2].coerceIn(-1f, 1f).toDouble()) * RAD_TO_DEG
+                centerConstellation = indexByAbbreviation[SkyCalculator.constellationOf(ra, dec)] ?: -1
+            }
+        }
+    }
+    LaunchedEffect(centerConstellation, layers.constellationLines) {
+        renderer.highlightedConstellation = if (layers.constellationLines) centerConstellation else -1
+    }
 
-        AndroidView(
-            factory = { context -> SkyGlView(context, renderer).also { glView = it } },
-            modifier = Modifier.fillMaxSize(),
-        )
+    // Arket: dolt när inget är valt, kort när något är valt, helt uppdraget för all fakta.
+    val sheetState = rememberStandardBottomSheetState(initialValue = SheetValue.Hidden, skipHiddenState = false)
+    val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
+    var peekHeight by remember { mutableStateOf(220.dp) }
+    val navBar = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    LaunchedEffect(selection?.obj) {
+        if (selection != null) sheetState.partialExpand() else sheetState.hide()
+    }
+    // Drar man ner arket helt avmarkeras objektet.
+    LaunchedEffect(Unit) {
+        snapshotFlow { sheetState.currentValue }.collect { value ->
+            if (value == SheetValue.Hidden && viewModel.selection.value != null) viewModel.select(null)
+        }
+    }
+    BackHandler(enabled = selection != null) {
+        if (sheetState.currentValue == SheetValue.Expanded) scope.launch { sheetState.partialExpand() } else viewModel.select(null)
+    }
 
-        SkyOverlay(
-            renderer = renderer,
-            constellationLabels = if (showLines) viewModel.constellationLabels else emptyList(),
-            starLabels = viewModel.starLabels,
-            bodyLabels = bodyLabels,
-            andromedaLabel = viewModel.andromedaLabel,
-            compassShort = compassShort,
-            compassWords = compassWords,
-            topInsetPx = topInsetPx,
-            selection = selection,
-            placed = placedLabels,
-        )
+    BottomSheetScaffold(
+        scaffoldState = scaffoldState,
+        sheetPeekHeight = peekHeight + navBar,
+        sheetShape = RoundedCornerShape(topStart = SkyShapes.Sheet, topEnd = SkyShapes.Sheet),
+        sheetContainerColor = Color.Transparent,
+        sheetShadowElevation = 16.dp,
+        sheetDragHandle = null,
+        sheetMaxWidth = 640.dp,
+        containerColor = Color.Black,
+        sheetContent = {
+            val details = rememberLast(selection)
+            if (details != null) {
+                ObjectSheetContent(details, onClose = { viewModel.select(null) }, onPeekHeight = { peekHeight = it })
+            }
+        },
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(
+                factory = { context -> SkyGlView(context, renderer).also { glView = it } },
+                modifier = Modifier.fillMaxSize(),
+            )
 
-        // Gester: tryck = välj, ett finger = dra runt himlen, två fingrar = zooma / finjustera kompassen.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    val slop = viewConfiguration.touchSlop
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        var moved = false
-                        var maxPointers = 1
-                        var travelled = Offset.Zero
-                        do {
-                            val event = awaitPointerEvent()
-                            val pressed = event.changes.count { it.pressed }
-                            maxPointers = maxOf(maxPointers, pressed)
-                            val pan = event.calculatePan()
-                            val zoom = event.calculateZoom()
-                            travelled += pan
-                            if (!moved && (travelled.getDistance() > slop || (pressed > 1 && abs(zoom - 1f) > 0.01f))) {
-                                moved = true
-                            }
-                            val camera = renderer.frameCamera
-                            if (moved && camera != null) {
-                                if (pressed >= 2) {
-                                    viewModel.camera.zoom(zoom)
-                                    if (viewModel.camera.followDevice) {
-                                        viewModel.camera.adjustHeading(pan.x, camera)
-                                    } else {
-                                        viewModel.camera.pan(pan.x, pan.y, camera)
-                                    }
-                                } else if (maxPointers == 1) {
-                                    viewModel.camera.pan(pan.x, pan.y, camera)
-                                    viewModel.onManualPan()
+            SkyOverlay(
+                renderer = renderer,
+                layers = layers,
+                constellationLabels = viewModel.constellationLabels,
+                starLabels = viewModel.starLabels,
+                bodyLabels = bodyLabels,
+                andromedaLabel = viewModel.andromedaLabel,
+                compassShort = compassShort,
+                selection = selection,
+                placed = placedLabels,
+            )
+
+            // Gester: tryck = välj, ett finger = dra runt himlen, två fingrar = zooma / finjustera kompassen.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        val slop = viewConfiguration.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var moved = false
+                            var maxPointers = 1
+                            var travelled = Offset.Zero
+                            do {
+                                val event = awaitPointerEvent()
+                                val pressed = event.changes.count { it.pressed }
+                                maxPointers = maxOf(maxPointers, pressed)
+                                val pan = event.calculatePan()
+                                val zoom = event.calculateZoom()
+                                travelled += pan
+                                if (!moved && (travelled.getDistance() > slop || (pressed > 1 && abs(zoom - 1f) > 0.01f))) {
+                                    moved = true
                                 }
-                                event.changes.forEach { it.consume() }
-                            }
-                        } while (event.changes.any { it.pressed })
+                                val camera = renderer.frameCamera
+                                if (moved && camera != null) {
+                                    if (pressed >= 2) {
+                                        viewModel.camera.zoom(zoom)
+                                        if (viewModel.camera.followDevice) {
+                                            viewModel.camera.adjustHeading(pan.x, camera)
+                                        } else {
+                                            viewModel.camera.pan(pan.x, pan.y, camera)
+                                        }
+                                    } else if (maxPointers == 1) {
+                                        viewModel.camera.pan(pan.x, pan.y, camera)
+                                        viewModel.onManualPan()
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
 
-                        if (!moved && maxPointers == 1) {
-                            val camera = renderer.frameCamera
-                            if (camera != null) {
-                                viewModel.select(pick(down.position, camera, viewModel, bodyLabels, placedLabels, density.density))
+                            if (!moved && maxPointers == 1) {
+                                val camera = renderer.frameCamera
+                                if (camera != null) {
+                                    // Ett tryck på ett namn väljer alltid det namnets objekt, annars det
+                                    // som ligger närmast fingret. Tom himmel stänger arket.
+                                    val tapped = placedLabels.firstOrNull { it.obj !is SkyObject.ConstellationFigure && it.bounds.contains(down.position) }?.obj
+                                        ?: findNearest(down.position, camera, viewModel, bodyLabels, layers.solarSystem, layers.stars, layers.galaxy, density.density)
+                                        ?: placedLabels.firstOrNull { it.obj is SkyObject.ConstellationFigure && it.bounds.contains(down.position) }?.obj
+                                    if (tapped != null) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    viewModel.select(tapped)
+                                }
                             }
                         }
-                    }
-                },
-        )
-
-        // --- Kontroller ovanpå himlen ---
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .safeDrawingPadding()
-                // Lämnar plats åt väderstrecksvisningen högst upp (ritas i textlagret).
-                .padding(top = 44.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            AnimatedVisibility(visible = following && headingQuality == HeadingQuality.POOR, enter = fadeIn(), exit = fadeOut()) {
-                StatusChip(stringResource(R.string.chip_calibrate), R.drawable.ic_compass) { showCalibration = true }
-            }
-            AnimatedVisibility(visible = location.isDefault, enter = fadeIn(), exit = fadeOut()) {
-                StatusChip(stringResource(R.string.chip_default_location), R.drawable.ic_location) { showSettings = true }
-            }
-        }
-
-        val toolbarButtons: @Composable () -> Unit = {
-            ToolbarToggle(
-                checked = showLines,
-                onCheckedChange = { viewModel.showConstellationLines.value = it },
-                icon = R.drawable.ic_constellation,
-                description = stringResource(R.string.action_constellations),
+                    },
             )
-            ToolbarToggle(
-                checked = following,
-                onCheckedChange = { if (it) viewModel.followDevice() },
-                icon = R.drawable.ic_compass,
-                description = stringResource(R.string.action_follow_device),
-            )
-            IconButton(onClick = { showSettings = true }) {
-                Icon(
-                    painterResource(R.drawable.ic_settings),
-                    contentDescription = stringResource(R.string.action_settings),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+
+            // Snabbåtgärder som fälls ut ur sin knapp och sitter ihop med den (en i taget).
+            JellyPopout(
+                visible = showLayers,
+                anchor = layersAnchor,
+                anchorRadius = 26.dp,
+                direction = PopoutDirection.LEFT,
+                onDismiss = { showLayers = false },
+            ) {
+                LayersPanelContent(layers, onChange = viewModel::updateLayers)
+            }
+            JellyPopout(
+                visible = showCalibration,
+                anchor = calibrationAnchor,
+                anchorRadius = 20.dp,
+                direction = PopoutDirection.DOWN,
+                onDismiss = { showCalibration = false },
+            ) {
+                CalibrationPanelContent(onDismiss = { showCalibration = false })
+            }
+
+            // --- Knappar ovanpå himlen ---
+
+            // Uppe till vänster: kompassen, som också börjar följa telefonen när man trycker på den.
+            // Den tonas bort medan filterpanelen är öppen, eftersom panelen breder ut sig dit.
+            AnimatedVisibility(
+                visible = !showLayers,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.TopStart),
+            ) {
+            Column(
+                modifier = Modifier
+                    .safeDrawingPadding()
+                    .padding(start = 16.dp, top = 8.dp, end = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CompassButton(
+                    headingDeg = heading,
+                    word = compassWords[((heading / 45f).roundToInt() % 8 + 8) % 8].replaceFirstChar { it.uppercase() },
+                    following = following,
+                    description = stringResource(R.string.action_follow_device),
+                    onClick = { viewModel.followDevice() },
                 )
-            }
-        }
-        if (landscape) {
-            VerticalFloatingToolbar(
-                expanded = true,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .safeDrawingPadding()
-                    .padding(end = 12.dp),
-            ) { toolbarButtons() }
-        } else {
-            HorizontalFloatingToolbar(
-                expanded = true,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .safeDrawingPadding()
-                    .padding(bottom = 12.dp),
-            ) { toolbarButtons() }
-        }
-
-        // Objektkortet: glider upp nerifrån på telefon, in från sidan på bred skärm.
-        val spatial = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.8f, stiffness = 380f)
-        val shown = selection
-        if (wide) {
-            AnimatedVisibility(
-                visible = shown != null,
-                enter = slideInHorizontally(spatial) { -it } + fadeIn(),
-                exit = slideOutHorizontally(spatial) { -it } + fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .safeDrawingPadding()
-                    .padding(20.dp),
-            ) {
-                rememberLast(shown)?.let { ObjectCard(it, onClose = { viewModel.select(null) }, modifier = Modifier.width(380.dp)) }
-            }
-        } else {
-            AnimatedVisibility(
-                visible = shown != null,
-                enter = slideInVertically(spatial) { it } + fadeIn(),
-                exit = slideOutVertically(spatial) { it } + fadeOut(),
-                modifier = Modifier
-                    .align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter)
-                    .safeDrawingPadding()
-                    // I stående läge ligger kortet ovanför verktygsraden.
-                    .padding(start = 12.dp, end = 12.dp, bottom = if (landscape) 12.dp else 88.dp),
-            ) {
-                rememberLast(shown)?.let {
-                    ObjectCard(
-                        it,
-                        onClose = { viewModel.select(null) },
-                        modifier = if (landscape) Modifier.width(360.dp) else Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+                AnimatedVisibility(visible = following && headingQuality == HeadingQuality.POOR, enter = fadeIn(), exit = fadeOut()) {
+                    StatusPill(
+                        stringResource(R.string.chip_calibrate),
+                        R.drawable.ic_compass,
+                        onClick = { showLayers = false; showCalibration = !showCalibration },
+                        merged = showCalibration,
+                        modifier = Modifier.onGloballyPositioned { calibrationAnchor = it.boundsInRoot() },
                     )
                 }
+                AnimatedVisibility(visible = location.isDefault, enter = fadeIn(), exit = fadeOut()) {
+                    StatusPill(stringResource(R.string.chip_default_location), R.drawable.ic_location, onClick = onOpenSettings)
+                }
             }
-        }
-    }
+            }
 
-    if (showCalibration) {
-        CalibrationSheet(onDismiss = { showCalibration = false })
-    }
-    if (showSettings) {
-        SettingsSheet(viewModel = viewModel, onDismiss = { showSettings = false })
+            // Uppe till höger: filter (en snabbåtgärd som fälls ut ur knappen).
+            JellyButton(
+                R.drawable.ic_layers,
+                stringResource(R.string.action_layers),
+                onClick = { showCalibration = false; showLayers = !showLayers },
+                merged = showLayers,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .safeDrawingPadding()
+                    .padding(end = 16.dp, top = 6.dp)
+                    .onGloballyPositioned { layersAnchor = it.boundsInRoot() },
+            )
+
+            // Nere till vänster: inställningar – en egen sida, eftersom de blir många.
+            AnimatedVisibility(
+                visible = selection == null,
+                enter = fadeIn() + scaleIn(initialScale = 0.8f),
+                exit = fadeOut() + scaleOut(targetScale = 0.8f),
+                modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(start = 16.dp, bottom = 16.dp),
+            ) {
+                JellyButton(R.drawable.ic_settings, stringResource(R.string.action_settings), onClick = onOpenSettings)
+            }
+
+        }
     }
 }
 
-/** Behåller senaste värdet som inte var null, så att kortets innehåll finns kvar medan det animeras bort. */
+/** Behåller senaste värdet som inte var null, så att innehållet finns kvar medan det animeras bort. */
 @Composable
 private fun <T : Any> rememberLast(value: T?): T? {
     var last by remember { mutableStateOf(value) }
@@ -323,93 +381,50 @@ private fun <T : Any> rememberLast(value: T?): T? {
     return last
 }
 
-@Composable
-private fun StatusChip(text: String, icon: Int, onClick: () -> Unit) {
-    AssistChip(
-        onClick = onClick,
-        label = { Text(text) },
-        leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(start = 2.dp)) },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-            labelColor = MaterialTheme.colorScheme.onSurface,
-            leadingIconContentColor = MaterialTheme.colorScheme.primary,
-        ),
-        border = null,
-    )
-}
-
-@Composable
-private fun ToolbarToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, icon: Int, description: String) {
-    FilledIconToggleButton(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        // Diskret: påslaget läge visas med bärnstensfärgad ikon på svagt tonad botten, inte en fylld knapp.
-        colors = IconButtonDefaults.filledIconToggleButtonColors(
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            checkedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-            checkedContentColor = MaterialTheme.colorScheme.primary,
-        ),
-    ) {
-        Icon(painterResource(icon), contentDescription = description)
-    }
+private fun distanceDp(label: SkyLabel, to: Offset, camera: FrameCamera, density: Float): Float {
+    val point = FloatArray(2)
+    if (!camera.projectEquatorial(label.x, label.y, label.z, point)) return Float.MAX_VALUE
+    return Offset(point[0] - to.x, point[1] - to.y).getDistance() / density
 }
 
 /**
- * Vad tryckte användaren på? Prioritet: sol/måne/planet → galaxen → närmaste stjärna (ljusa stjärnor
- * får företräde) → ett stjärnbildsnamn. null = tom himmel.
+ * Det objekt som ligger närmast en punkt på skärmen. Prioritet: sol/måne/planet → galaxen →
+ * närmaste stjärna (ljusa stjärnor får företräde). Bara det som faktiskt visas räknas.
  */
-private fun pick(
-    tap: Offset,
+private fun findNearest(
+    at: Offset,
     camera: FrameCamera,
     viewModel: SkyViewModel,
     bodyLabels: List<SkyLabel>,
-    placedLabels: List<PlacedLabel>,
+    solarSystem: Boolean,
+    stars: Boolean,
+    galaxy: Boolean,
     density: Float,
 ): SkyObject? {
-    val point = FloatArray(2)
-    fun distanceDp(): Float = Offset(point[0] - tap.x, point[1] - tap.y).getDistance() / density
-
-    var best: SkyObject? = null
-    var bestDistance = BODY_TOUCH_RADIUS_DP
-    for (body in bodyLabels) {
-        if (!camera.projectEquatorial(body.x, body.y, body.z, point)) continue
-        val distance = distanceDp()
-        if (distance < bestDistance) {
-            bestDistance = distance
-            best = body.obj
-        }
+    if (solarSystem) {
+        val body = bodyLabels.minByOrNull { distanceDp(it, at, camera, density) }
+        if (body != null && distanceDp(body, at, camera, density) < BODY_TOUCH_RADIUS_DP) return body.obj
     }
-    if (best != null) return best
-
     val andromeda = viewModel.andromedaLabel
-    if (camera.projectEquatorial(andromeda.x, andromeda.y, andromeda.z, point) && distanceDp() < BODY_TOUCH_RADIUS_DP) {
-        return andromeda.obj
-    }
+    if (galaxy && distanceDp(andromeda, at, camera, density) < BODY_TOUCH_RADIUS_DP) return andromeda.obj
+    if (!stars) return null
 
-    // Stjärnor: närmast vinner, men en ljus stjärna "drar till sig" trycket från svaga grannar.
-    val stars = viewModel.stars
+    // Stjärnor: närmast vinner, men en ljus stjärna "drar till sig" från svaga grannar.
     val limit = SkyRenderer.limitingMagnitude(camera.fovDeg)
+    var best: SkyLabel? = null
     var bestScore = Float.MAX_VALUE
-    for (i in 0 until stars.size) {
-        // Bara stjärnor som faktiskt ritas går att trycka på: namngivna, och ljusa nog för aktuell zoom.
-        if (!viewModel.isNamedStar[i]) continue
-        if (stars.magnitude[i] > limit && !viewModel.isFigureStar[i]) continue
-        val ra = Math.toRadians(stars.raDeg[i].toDouble())
-        val dec = Math.toRadians(stars.decDeg[i].toDouble())
-        val cosDec = kotlin.math.cos(dec)
-        if (!camera.projectEquatorial((cosDec * kotlin.math.cos(ra)).toFloat(), (cosDec * kotlin.math.sin(ra)).toFloat(), kotlin.math.sin(dec).toFloat(), point)) continue
-        val distance = distanceDp()
+    for (label in viewModel.starLabels) {
+        val index = (label.obj as SkyObject.Star).index
+        if (label.magnitude > limit && !viewModel.isFigureStar[index]) continue
+        val distance = distanceDp(label, at, camera, density)
         if (distance > STAR_TOUCH_RADIUS_DP) continue
-        val score = distance - (limit - stars.magnitude[i]) * 3f
+        val score = distance - (limit - label.magnitude) * 3f
         if (score < bestScore) {
             bestScore = score
-            best = SkyObject.Star(i)
+            best = label
         }
     }
-    if (best != null) return best
-
-    return placedLabels.firstOrNull { it.obj is SkyObject.ConstellationFigure && it.bounds.contains(tap) }?.obj
+    return best?.obj
 }
 
 private const val BODY_TOUCH_RADIUS_DP = 34f

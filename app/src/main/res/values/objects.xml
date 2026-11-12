@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts about sky objects: descriptions, facts and values. -->
+<resources>
+    <!-- The line above the name: "Planet in Gemini" -->
+    <string name="chip_in_constellation">%1$s in %2$s</string>
+    <string name="chip_zodiac">Zodiac constellation</string>
+    <string name="kind_sun_long">Our star</string>
+
+    <string name="action_read_more">More about %1$s</string>
+    <string name="back_to_sky">Back to the sky</string>
+    <string name="globe_hint">Drag to spin</string>
+    <string name="action_layers">Show in the sky</string>
+    <string name="layers_title">Show in the sky</string>
+    <string name="layer_constellation_lines">Constellations</string>
+    <string name="layer_constellation_names">Constellation names</string>
+    <string name="layer_stars">Stars</string>
+    <string name="layer_solar_system">Sun, Moon and planets</string>
+    <string name="layer_galaxy">Galaxies</string>
+
+    <!-- Descriptions -->
+    <string name="desc_sun">The star everything in the solar system orbits. Never look straight at it, not even through sunglasses.</string>
+    <string name="desc_moon">Earth’s only natural moon. It always turns the same side towards us, so the pattern of dark plains looks the same every night.</string>
+    <string name="desc_mercury">The smallest planet and the one closest to the Sun. Only seen low in twilight, after sunset or before sunrise.</string>
+    <string name="desc_venus">The brightest thing in the sky after the Sun and the Moon. Thick clouds reflect the sunlight, which is why it is often called the evening or morning star.</string>
+    <string name="desc_mars">The red planet. The colour comes from iron oxide, rust, in the dust and sand on its surface.</string>
+    <string name="desc_jupiter">The largest planet in the solar system. It shines steadily and does not twinkle like the stars, because it is a tiny disc rather than a point.</string>
+    <string name="desc_saturn">The planet with the great rings of ice and rock. A small telescope shows the rings at just 25 times magnification.</string>
+    <string name="desc_uranus">An ice giant that lies on its side and rolls along its orbit. Right at the limit of what you can see with the naked eye.</string>
+    <string name="desc_neptune">The outermost planet. Too faint for the naked eye, but visible as a blue dot in good binoculars.</string>
+    <string name="desc_m31">The nearest large galaxy and the most distant thing you can see with the naked eye. On a dark night it shows as a faint, elongated smudge.</string>
+    <string name="desc_constellation">One of the 88 constellations the sky is divided into.</string>
+    <string name="desc_constellation_zodiac">One of the twelve constellations of the zodiac. The Sun, the Moon and the planets travel through them.</string>
+    <string name="desc_star_rank_1">The brightest star in the night sky.</string>
+    <string name="desc_star_rank_2">The second brightest star in the night sky.</string>
+    <string name="desc_star_rank">The %1$s brightest star in the night sky.</string>
+    <string name="desc_star_type">It is a %1$s.</string>
+    <string name="desc_star_far">The light you see from it has travelled for %1$s years.</string>
+
+    <!-- Star types: colour and size class -->
+    <string name="star_color_blue">blue-white</string>
+    <string name="star_color_white">white</string>
+    <string name="star_color_yellow_white">yellow-white</string>
+    <string name="star_color_yellow">yellow</string>
+    <string name="star_color_orange">orange</string>
+    <string name="star_color_red">red</string>
+    <string name="star_class_supergiant">supergiant</string>
+    <string name="star_class_bright_giant">bright giant</string>
+    <string name="star_class_giant">giant</string>
+    <string name="star_class_subgiant">subgiant</string>
+    <string name="star_class_main">main-sequence star</string>
+    <string name="star_class_unknown">star</string>
+    <string name="star_type_format">%1$s %2$s</string>
+
+    <!-- Fact labels -->
+    <string name="fact_light_travel">Light takes</string>
+    <string name="fact_diameter">Diameter</string>
+    <string name="fact_mass">Mass</string>
+    <string name="fact_day_length">One day</string>
+    <string name="fact_year_length">One orbit of the Sun</string>
+    <string name="fact_orbit_earth">One orbit of Earth</string>
+    <string name="fact_moons">Moons</string>
+    <string name="fact_temperature">Mean temperature</string>
+    <string name="fact_star_type">Star type</string>
+    <string name="fact_brightness_rank">Among the brightest</string>
+    <string name="fact_next_full_moon">Next full moon</string>
+    <string name="fact_age">Age</string>
+    <string name="fact_latin_name">Latin name</string>
+    <string name="fact_brightest_star">Brightest star</string>
+
+    <!-- Values -->
+    <string name="value_seconds">%1$s seconds</string>
+    <string name="value_minutes">%1$s minutes</string>
+    <string name="value_hours">%1$s hours</string>
+    <string name="value_days">%1$s days</string>
+    <string name="value_years">%1$s years</string>
+    <string name="value_light_left_in_year">The light left it in %1$d</string>
+    <string name="value_light_years_ago">%1$s years</string>
+    <string name="value_earth_masses">%1$s × Earth</string>
+    <string name="value_count_at_least">At least %1$d</string>
+    <string name="value_celsius">%1$d °C</string>
+    <string name="value_billion_years">%1$s billion years</string>
+    <string name="value_rank">No. %1$d in the sky</string>
+</resources>

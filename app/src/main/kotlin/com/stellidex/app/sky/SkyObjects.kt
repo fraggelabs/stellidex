@@ -1,5 +1,6 @@
 package com.stellidex.app.sky
 
+import com.stellidex.astro.BodyState
 import com.stellidex.astro.RiseSet
 import com.stellidex.astro.SolarBody
 
@@ -18,32 +19,80 @@ sealed interface SkyObject {
 
 enum class ObjectKind { STAR, PLANET, SUN, MOON, GALAXY, CONSTELLATION }
 
-/** Ett avstånd i den enhet som är naturlig för objektet. Texten sätts ihop i gränssnittet. */
-sealed interface Distance {
-    data class Kilometers(val value: Double) : Distance
-    data class MillionKilometers(val value: Double) : Distance
-    data class LightYears(val value: Double) : Distance
-    data class MillionLightYears(val value: Double) : Distance
+/**
+ * Ett faktavärde. Texten sätts ihop i gränssnittet, så att samma data kan visas på båda språken.
+ * Bara uppmätta eller väletablerade värden – inget gissat (se [SolarSystemFacts][com.stellidex.astro.SolarSystemFacts]).
+ */
+sealed interface FactValue {
+    data class Kilometers(val km: Double) : FactValue
+    data class MillionKilometers(val millionKm: Double) : FactValue
+    data class LightYears(val lightYears: Double) : FactValue
+    data class MillionLightYears(val millionLightYears: Double) : FactValue
+
+    /** Ljusets restid hit i sekunder (för solsystemet). */
+    data class LightSeconds(val seconds: Double) : FactValue
+
+    /** Ljuset vi ser nu lämnade objektet det här året (för närliggande stjärnor). */
+    data class LightLeftInYear(val year: Int) : FactValue
+
+    /** Ljuset vi ser nu lämnade objektet för så här många år sedan. */
+    data class LightYearsAgo(val years: Double) : FactValue
+
+    data class Magnitude(val magnitude: Double) : FactValue
+    data class EarthMasses(val masses: Double) : FactValue
+    data class Hours(val hours: Double) : FactValue
+    data class Days(val days: Double) : FactValue
+    data class Count(val count: Int, val atLeast: Boolean) : FactValue
+    data class Celsius(val degrees: Int) : FactValue
+    data class Percent(val percent: Int) : FactValue
+    data class Clock(val epochMillis: Long) : FactValue
+    data class Date(val epochMillis: Long) : FactValue
+    data class BillionYears(val billions: Double) : FactValue
+
+    /** Stjärntyp enligt spektralklassning, t.ex. "M2Ib" (tolkas till ord i gränssnittet). */
+    data class SpectralType(val code: String) : FactValue
+
+    /** Plats i listan över himlens ljusaste stjärnor (1 = Sirius). */
+    data class BrightnessRank(val rank: Int) : FactValue
+
+    data class Text(val text: String) : FactValue
+    data object NeverSets : FactValue
+    data object NeverRises : FactValue
 }
 
-/** Allt som visas på kortet för ett valt objekt. */
+enum class FactLabel {
+    DISTANCE, LIGHT_TRAVEL, DIAMETER, MASS, DAY_LENGTH, YEAR_LENGTH, ORBIT_EARTH, MOONS, TEMPERATURE,
+    BRIGHTNESS, STAR_TYPE, BRIGHTNESS_RANK, ILLUMINATED, NEXT_FULL_MOON, AGE, RISES, SETS, RISE_SET,
+    LATIN_NAME, BRIGHTEST_STAR, GALAXY_TYPE,
+}
+
+data class Fact(val label: FactLabel, val value: FactValue)
+
+/** Allt som visas om ett valt objekt: på kortet, i faktaarket och i siktet. */
 data class ObjectDetails(
     val obj: SkyObject,
     val title: String,
     val kind: ObjectKind,
-    /** Extra rad under titeln: stjärnbildens latinska namn eller stjärnans katalognummer. */
-    val secondary: String?,
-    val magnitude: Double?,
-    val distance: Distance?,
-    /** null = ej tillämpligt (stjärnbilder) eller inte uträknat än. */
-    val riseSet: RiseSet?,
-    val riseSetKnown: Boolean,
+    /** Stjärnbilden objektet står i (namn på appens språk), eller null för stjärnbilder. */
+    val inConstellation: String?,
+    /** Bara stjärnbilder: ingår den i djurkretsen? */
+    val isZodiac: Boolean = false,
     val altitudeDeg: Double,
     val azimuthDeg: Double,
-    /** Månens belysta andel 0–1, annars null. */
-    val illuminatedFraction: Double?,
     /** Enhetsvektor i stjärnkatalogens koordinater – var siktet ska ritas. */
     val direction: FloatArray,
+    /** Fakta i den ordning de ska visas. Upp-/nedgång läggs till när de är uträknade. */
+    val facts: List<Fact>,
+    /** Kroppar i solsystemet: aktuellt läge (fas, ringlutning) för 3D-klotet. */
+    val bodyState: BodyState? = null,
+    /** Stjärnor: färgindex B−V, för att färga stjärnan i faktaarket. */
+    val colorIndexBV: Float = Float.NaN,
+    /** Stjärnor: plats bland himlens ljusaste stjärnor. */
+    val brightnessRank: Int? = null,
+    /** Stjärnor: spektralklass, t.ex. "M2Ib". */
+    val spectralType: String? = null,
+    /** Stjärnbilder: linjesegmenten som riktningar, för den lilla figuren i faktaarket. */
+    val figure: List<FloatArray> = emptyList(),
 )
 
 /** En namnetikett på himlen. */
@@ -66,3 +115,14 @@ internal object Andromeda {
     const val ANGULAR_SIZE_DEG = 3.0f
     const val NAME_ID = "dso:m31"
 }
+
+/** Djurkretsens tolv stjärnbilder (solens bana går genom dem). */
+internal val ZODIAC = setOf("Ari", "Tau", "Gem", "Cnc", "Leo", "Vir", "Lib", "Sco", "Sgr", "Cap", "Aqr", "Psc")
+
+/**
+ * Bara säkra stjärntyper visas. Hipparcos markerar osäkra klassningar med ":" och sammansatta
+ * dubbelstjärnor med "comp" (Capella står t.ex. som "M1: comp", fast den är gul). Sådana, och koder
+ * utan siffra efter bokstaven ("Am", "O..."), hoppas över hellre än att visa något som kan vara fel.
+ */
+internal fun isReliableSpectralType(code: String): Boolean =
+    Regex("^[OBAFGKM][0-9]").containsMatchIn(code) && ':' !in code && "comp" !in code

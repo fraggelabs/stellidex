@@ -48,6 +48,25 @@ class SkyRenderer(
     @Volatile
     var showConstellationLines: Boolean = true
 
+    @Volatile
+    var showStars: Boolean = true
+
+    /** Sol, måne och planeter. */
+    @Volatile
+    var showSolarSystem: Boolean = true
+
+    @Volatile
+    var showGalaxy: Boolean = true
+
+    /** Index för stjärnbilden mitt i bild (tonas upp), eller −1. */
+    @Volatile
+    var highlightedConstellation: Int = -1
+
+    private val highlight = FloatArray(constellations.size)
+    private val lineFirst = IntArray(constellations.size)
+    private val lineCount = IntArray(constellations.size)
+    private var lastFrameNanos = 0L
+
     /** Senast ritade bildrutans kamera. Läses av textlagret. */
     @Volatile
     var frameCamera: FrameCamera? = null
@@ -126,27 +145,64 @@ class SkyRenderer(
         frameCamera = frame
 
         drawSky(halfX, halfY, night)
-        if (showConstellationLines) drawConstellationLines(halfX, halfY, night)
-        drawStars(halfX, halfY, fovDeg, night)
+        val now = System.nanoTime()
+        val dt = if (lastFrameNanos == 0L) 0.016f else ((now - lastFrameNanos) / 1e9f).coerceIn(0.001f, 0.1f)
+        lastFrameNanos = now
+        if (showConstellationLines) drawConstellationLines(halfX, halfY, night, dt)
+        if (showStars) drawStars(halfX, halfY, fovDeg, night)
         drawSprites(scene, frame, halfX, halfY, night)
         drawGround(halfX, halfY, night)
     }
 
     // --- Ritning ---
 
-    private fun drawConstellationLines(halfX: Float, halfY: Float, night: Float) {
+    /**
+     * Stjärnbildernas linjer. Alla ritas svagt; den som ligger mitt i bild tonas mjukt upp och får
+     * ett diffust sken runt linjerna (som i Stellarium). Tonen glider över på ungefär en halv sekund,
+     * så att det aldrig blinkar när man sveper förbi.
+     */
+    private fun drawConstellationLines(halfX: Float, halfY: Float, night: Float, dtSeconds: Float) {
+        // Uppdatera varje figurs ton mot sitt mål: 1 för den i mitten, 0 för övriga.
+        val target = highlightedConstellation
+        val step = (dtSeconds / HIGHLIGHT_FADE_SECONDS).coerceAtMost(1f)
+        for (c in highlight.indices) {
+            val goal = if (c == target) 1f else 0f
+            highlight[c] += (goal - highlight[c]) * (1f - kotlin.math.exp(-step * 3f))
+        }
+
         GLES30.glUseProgram(flatProgram)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         setMatrix(flatProgram, "uToEye", equatorialToEye)
         GLES30.glUniform2f(uniform(flatProgram, "uHalf"), halfX, halfY)
-        GLES30.glUniform4f(
-            uniform(flatProgram, "uColor"),
-            lerp(0.45f, 0.55f, night), lerp(0.58f, 0f, night), lerp(0.85f, 0f, night), 0.34f,
-        )
-        GLES30.glLineWidth(max(1f, density * 0.6f))
         GLES30.glBindVertexArray(lineVao)
-        GLES30.glDrawArrays(GLES30.GL_LINES, 0, lineVertexCount)
+        val r = lerp(0.663f, 0.56f, night) // #A9A6E8
+        val g = lerp(0.651f, 0.16f, night)
+        val b = lerp(0.910f, 0.13f, night)
+        val color = uniform(flatProgram, "uColor")
+
+        // Skenet: breda, nästan genomskinliga linjer bakom de upptonade figurerna.
+        for (c in highlight.indices) {
+            val h = highlight[c]
+            if (h < 0.01f) continue
+            GLES30.glLineWidth(density * 7f)
+            GLES30.glUniform4f(color, r, g, b, 0.06f * h)
+            GLES30.glDrawArrays(GLES30.GL_LINES, lineFirst[c], lineCount[c])
+            GLES30.glLineWidth(density * 3.5f)
+            GLES30.glUniform4f(color, r, g, b, 0.10f * h)
+            GLES30.glDrawArrays(GLES30.GL_LINES, lineFirst[c], lineCount[c])
+        }
+        // Själva linjerna: svaga för alla, starkare för den i mitten.
+        GLES30.glLineWidth(max(1f, density * 0.6f))
+        for (c in highlight.indices) {
+            val h = highlight[c]
+            GLES30.glLineWidth(max(1f, density * (0.6f + 0.6f * h)))
+            GLES30.glUniform4f(color, r, g, b, BASE_LINE_ALPHA + (0.85f - BASE_LINE_ALPHA) * h)
+            GLES30.glDrawArrays(GLES30.GL_LINES, lineFirst[c], lineCount[c])
+        }
     }
+
+    /** Hur upptonad varje stjärnbild är just nu, 0–1. Läses av textlagret för att tona namnen i takt. */
+    fun constellationHighlight(index: Int): Float = highlight.getOrElse(index) { 0f }
 
     private fun drawStars(halfX: Float, halfY: Float, fovDeg: Float, night: Float) {
         GLES30.glUseProgram(starProgram)
@@ -173,6 +229,8 @@ class SkyRenderer(
         val hasSun = scene.sunDirection?.let { rotate(equatorialToEye, it, sunEye); true } ?: false
 
         for (sprite in scene.sprites) {
+            if (sprite.kind == SkySprite.Kind.GALAXY && !showGalaxy) continue
+            if (sprite.kind != SkySprite.Kind.GALAXY && !showSolarSystem) continue
             rotate(equatorialToEye, sprite.direction, eye)
             if (eye[2] > FrameCamera.BEHIND_LIMIT) continue // bakom oss
 
@@ -252,7 +310,7 @@ class SkyRenderer(
         // Marken: nästan ogenomskinlig, så att man anar vad som finns under horisonten.
         GLES30.glUniform4f(
             uniform(flatProgram, "uColor"),
-            lerp(0.020f, 0.04f, night), lerp(0.026f, 0f, night), lerp(0.036f, 0f, night), 0.93f,
+            lerp(0.035f, 0.04f, night), lerp(0.031f, 0f, night), lerp(0.075f, 0f, night), 0.95f,
         )
         GLES30.glBindVertexArray(groundVao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, groundVertexCount)
@@ -260,7 +318,7 @@ class SkyRenderer(
         // Trädlinjen: helt ogenomskinlig siluett, en aning mörkare än marken.
         GLES30.glUniform4f(
             uniform(flatProgram, "uColor"),
-            lerp(0.012f, 0.03f, night), lerp(0.018f, 0f, night), lerp(0.026f, 0f, night), 1f,
+            lerp(0.022f, 0.03f, night), lerp(0.018f, 0f, night), lerp(0.050f, 0f, night), 1f,
         )
         GLES30.glBindVertexArray(treeVao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, treeVertexCount)
@@ -302,7 +360,8 @@ class SkyRenderer(
 
     private fun uploadConstellationLines(): Int {
         val points = ArrayList<Float>()
-        for (constellation in constellations) {
+        for ((c, constellation) in constellations.withIndex()) {
+            lineFirst[c] = points.size / 3
             for (hip in constellation.lineHipPairs) {
                 val index = catalog.indexOfHip(hip)
                 if (index < 0) continue
@@ -311,6 +370,7 @@ class SkyRenderer(
                 points += v[1].toFloat()
                 points += v[2].toFloat()
             }
+            lineCount[c] = points.size / 3 - lineFirst[c]
         }
         lineVertexCount = points.size / 3
         return createPositionArray(points.toFloatArray())
@@ -466,9 +526,11 @@ class SkyRenderer(
 
         /** Planeternas storlek på skärmen räknas mot den här fasta ljusstyrkan (oberoende av zoom). */
         private const val PLANET_SIZE_REFERENCE_MAG = 6.5f
+        private const val BASE_LINE_ALPHA = 0.30f
+        private const val HIGHLIGHT_FADE_SECONDS = 0.5f
         /** Himlens färg rakt upp och vid horisonten (röd, grön, blå). */
-        private val ZENITH = floatArrayOf(0.024f, 0.058f, 0.165f)
-        private val HORIZON = floatArrayOf(0.070f, 0.140f, 0.310f)
+        private val ZENITH = floatArrayOf(0.047f, 0.047f, 0.141f) // #0C0C24, skymningsviolett
+        private val HORIZON = floatArrayOf(0.184f, 0.176f, 0.400f) // #2F2D66
         private const val MAX_POINT_SIZE = 512f
         private val GALAXY_TILT_COS = cos(Math.toRadians(35.0)).toFloat()
         private val GALAXY_TILT_SIN = sin(Math.toRadians(35.0)).toFloat()

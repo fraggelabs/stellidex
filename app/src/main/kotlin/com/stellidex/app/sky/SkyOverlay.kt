@@ -1,8 +1,6 @@
 package com.stellidex.app.sky
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -15,7 +13,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextLayoutResult
@@ -26,30 +27,36 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.stellidex.app.ui.SkyColors
 import com.stellidex.app.ui.SkyLabelStyles
+import com.stellidex.app.ui.SkyMotion
+import com.stellidex.data.Layers
 import com.stellidex.render.FrameCamera
 import com.stellidex.render.SkyRenderer
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** En etikett som faktiskt ritades i senaste bildrutan – används för att känna av tryck på namn. */
 class PlacedLabel(val bounds: Rect, val obj: SkyObject)
 
 /**
- * Textlagret ovanpå himlen: namn på stjärnbilder, stjärnor och planeter, väderstreck och siktet runt
- * det valda objektet. Ritas om varje bildruta med kameran från den bildruta OpenGL just ritade.
+ * Textlagret ovanpå himlen: namn, väderstreck och siktet runt det man valt. Ritas om varje
+ * bildruta med kameran från den bildruta OpenGL just ritade.
+ *
+ * Stjärnbilden mitt i bild tonas upp tillsammans med sina linjer (se [SkyRenderer]); övriga
+ * stjärnbildsnamn står kvar svagt.
  *
  * @param placed fylls på med de etiketter som ritades (läses av tryckhanteringen)
  */
 @Composable
 fun SkyOverlay(
     renderer: SkyRenderer,
+    layers: Layers,
     constellationLabels: List<SkyLabel>,
     starLabels: List<SkyLabel>,
     bodyLabels: List<SkyLabel>,
     andromedaLabel: SkyLabel,
-    /** Åtta väderstreck medurs från norr: korta ("NV") för horisonten, utskrivna ("nordväst") för avläsningen. */
+    /** Åtta väderstreck medurs från norr, korta ("NV"). */
     compassShort: List<String>,
-    compassWords: List<String>,
-    /** Höjden på systemfältet högst upp, så att avläsningen hamnar under klockan. */
-    topInsetPx: Int,
     selection: ObjectDetails?,
     placed: MutableList<PlacedLabel>,
     modifier: Modifier = Modifier,
@@ -63,13 +70,11 @@ fun SkyOverlay(
         while (true) withFrameNanos { frameTick = it }
     }
 
-    // Siktet "landar" med en liten studs varje gång ett nytt objekt väljs.
-    val reticle = remember { Animatable(0f) }
+    // Siktet landar med en liten studs och morfar från cirkel till "kaka" (M3 Expressive-form).
+    val lock = remember { Animatable(0f) }
     LaunchedEffect(selection?.obj) {
-        reticle.snapTo(0f)
-        if (selection != null) {
-            reticle.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
-        }
+        lock.snapTo(0f)
+        if (selection != null) lock.animateTo(1f, SkyMotion.bouncy())
     }
 
     Canvas(modifier.fillMaxSize()) {
@@ -78,13 +83,6 @@ fun SkyOverlay(
         val point = FloatArray(2)
         val occupied = ArrayList<Rect>(48)
         placed.clear()
-        // Håll ytan för väderstrecksavläsningen högst upp fri från andra etiketter.
-        occupied += Rect(
-            left = size.width / 2f - 96.dp.toPx(),
-            top = 0f,
-            right = size.width / 2f + 96.dp.toPx(),
-            bottom = topInsetPx + 48.dp.toPx(),
-        )
 
         fun layout(text: String, style: TextStyle, key: String): TextLayoutResult =
             layouts.getOrPut(key + text) { measurer.measure(text, style) }
@@ -99,7 +97,7 @@ fun SkyOverlay(
             } else {
                 Offset(point[0] + offsetPx, point[1] - text.size.height / 2f)
             }
-            val bounds = Rect(topLeft, androidx.compose.ui.geometry.Size(text.size.width.toFloat(), text.size.height.toFloat()))
+            val bounds = Rect(topLeft, Size(text.size.width.toFloat(), text.size.height.toFloat()))
             val padded = bounds.inflate(4.dp.toPx())
             if (occupied.any { it.overlaps(padded) }) return
             occupied += padded
@@ -109,94 +107,99 @@ fun SkyOverlay(
             drawText(text, color = color.copy(alpha = color.alpha * visible), topLeft = topLeft)
         }
 
+        // Väderstrecken på marken. De reserverar sin plats så att inga namn hamnar ovanpå dem.
+        drawCompassPoints(camera, compassShort, measurer, layouts, occupied)
+
+        // Den upptonade stjärnbildens namn först, så att det alltid får plats.
+        val lit = constellationLabels.filter { renderer.constellationHighlight((it.obj as SkyObject.ConstellationFigure).index) > 0.02f }
+        if (layers.constellationNames) {
+            for (c in lit) {
+                val h = renderer.constellationHighlight((c.obj as SkyObject.ConstellationFigure).index)
+                label(c, SkyLabelStyles.ConstellationLit, "cl", SkyColors.Constellation.copy(alpha = 0.6f + 0.4f * h), centered = true, offsetPx = 0f)
+            }
+        }
+
         // Ordningen avgör vem som vinner när etiketter krockar: viktigast först.
-        for (body in bodyLabels) {
-            label(body, SkyLabelStyles.Wanderer, "w", SkyColors.Wanderer, centered = false, offsetPx = 14.dp.toPx())
+        if (layers.solarSystem) {
+            for (body in bodyLabels) {
+                label(body, SkyLabelStyles.Wanderer, "w", SkyColors.Wanderer, centered = false, offsetPx = 14.dp.toPx())
+            }
+        }
+        if (layers.stars) {
+            // Ju mer inzoomat, desto fler stjärnor får namn.
+            val starNameLimit = 1.6f + (60f / camera.fovDeg) * 0.9f
+            for (star in starLabels) {
+                if (star.magnitude > starNameLimit) break // listan är sorterad ljusast först
+                label(star, SkyLabelStyles.Star, "s", SkyColors.Star.copy(alpha = 0.8f), centered = false, offsetPx = 9.dp.toPx())
+            }
+        }
+        if (layers.galaxy) {
+            label(andromedaLabel, SkyLabelStyles.Star, "s", SkyColors.Star.copy(alpha = 0.7f), centered = false, offsetPx = 16.dp.toPx())
+        }
+        if (layers.constellationNames) {
+            for (constellation in constellationLabels) {
+                if (constellation in lit) continue
+                label(constellation, SkyLabelStyles.Constellation, "c", SkyColors.Constellation.copy(alpha = 0.5f), centered = true, offsetPx = 0f)
+            }
         }
 
-        // Ju mer inzoomat, desto fler stjärnor får namn.
-        val starNameLimit = 1.6f + (60f / camera.fovDeg) * 0.9f
-        for (star in starLabels) {
-            if (star.magnitude > starNameLimit) break // listan är sorterad ljusast först
-            label(star, SkyLabelStyles.Star, "s", SkyColors.StarLabel.copy(alpha = 0.82f), centered = false, offsetPx = 9.dp.toPx())
+        // Siktet runt det valda objektet.
+        val target = selection?.direction
+        if (target != null && camera.projectEquatorial(target[0], target[1], target[2], point)) {
+            drawReticle(Offset(point[0], point[1]), lock.value, big = selection.kind == ObjectKind.CONSTELLATION)
         }
-        label(andromedaLabel, SkyLabelStyles.Star, "s", SkyColors.StarLabel.copy(alpha = 0.7f), centered = false, offsetPx = 16.dp.toPx())
-
-        for (constellation in constellationLabels) {
-            label(constellation, SkyLabelStyles.Constellation, "c", SkyColors.ConstellationLabel.copy(alpha = 0.72f), centered = true, offsetPx = 0f)
-        }
-
-        drawCompassPoints(camera, compassShort, measurer, layouts)
-        drawHeadingReadout(camera, compassWords, topInsetPx, measurer, layouts)
-        selection?.let { drawReticle(camera, it, reticle.value) }
     }
 }
 
-/** Väderstrecken strax ovanför horisontlinjen: N, Ö, S, V tydligt och NO, SO, SV, NV lite svagare. */
+/**
+ * Siktet: en nio-flikig "kaka" som växer fram ur en cirkel när man väljer något, med en svag
+ * glöd bakom. Formen räknas fram punkt för punkt, så att den kan morfa mjukt.
+ */
+private fun DrawScope.drawReticle(center: Offset, lock: Float, big: Boolean) {
+    val baseRadius = (if (big) 40.dp else 26.dp).toPx()
+    val radius = baseRadius * (0.86f + 0.14f * lock)
+    val amplitude = 0.085f * lock
+    val glow = radius * 1.8f
+    drawCircle(
+        Brush.radialGradient(0f to SkyColors.Aurora.copy(alpha = 0.22f * lock), 1f to Color.Transparent, center = center, radius = glow),
+        glow,
+        center,
+    )
+    val path = Path()
+    val points = 90
+    for (i in 0..points) {
+        val t = (2 * PI * i / points - PI / 2).toFloat()
+        val r = radius * (1f + amplitude * cos(9f * t))
+        val p = center + Offset(r * cos(t), r * sin(t))
+        if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+    }
+    path.close()
+    drawPath(path, SkyColors.Aurora.copy(alpha = 0.55f + 0.45f * lock), style = Stroke(width = (1.25f + 0.5f * lock).dp.toPx()))
+}
+
+/** Väderstrecken strax under horisonten, nedanför trädlinjen: N, Ö, S, V tydligt och NO, SO, SV, NV lite svagare. */
 private fun DrawScope.drawCompassPoints(
     camera: FrameCamera,
     labels: List<String>,
     measurer: TextMeasurer,
     layouts: HashMap<String, TextLayoutResult>,
+    occupied: MutableList<Rect>,
 ) {
     val point = FloatArray(2)
     for (i in labels.indices) {
         val azimuth = Math.toRadians(i * 45.0)
         // Ritas 4° under horisonten: på marken, nedanför trädlinjen.
-        val x = kotlin.math.sin(azimuth).toFloat() * LABEL_COS
-        val y = kotlin.math.cos(azimuth).toFloat() * LABEL_COS
+        val x = sin(azimuth).toFloat() * LABEL_COS
+        val y = cos(azimuth).toFloat() * LABEL_COS
         if (!camera.projectWorld(x, y, LABEL_SIN, point)) continue
         val main = i % 2 == 0
         val style = if (main) SkyLabelStyles.Cardinal else SkyLabelStyles.CardinalMinor
         val text = layouts.getOrPut((if (main) "k" else "m") + labels[i]) { measurer.measure(labels[i], style) }
-        drawText(
-            text,
-            color = SkyColors.Horizon.copy(alpha = if (main) 1f else 0.6f),
-            topLeft = Offset(point[0] - text.size.width / 2f, point[1] - text.size.height / 2f),
-        )
+        val topLeft = Offset(point[0] - text.size.width / 2f, point[1] - text.size.height / 2f)
+        occupied += Rect(topLeft, Size(text.size.width.toFloat(), text.size.height.toFloat())).inflate(4.dp.toPx())
+        drawText(text, color = SkyColors.Constellation.copy(alpha = if (main) 0.95f else 0.55f), topLeft = topLeft)
     }
 }
 
-private val LABEL_SIN = kotlin.math.sin(Math.toRadians(-4.0)).toFloat()
-private val LABEL_COS = kotlin.math.cos(Math.toRadians(-4.0)).toFloat()
-
-/**
- * Högst upp: åt vilket väderstreck telefonen pekar just nu, t.ex. "312° nordväst", med en liten
- * markering som visar att det gäller bildens mitt.
- */
-private fun DrawScope.drawHeadingReadout(
-    camera: FrameCamera,
-    words: List<String>,
-    topInsetPx: Int,
-    measurer: TextMeasurer,
-    layouts: HashMap<String, TextLayoutResult>,
-) {
-    val heading = camera.headingDeg()
-    val degrees = heading.toInt() % 360
-    val word = words[((heading / 45f + 0.5f).toInt()) % 8]
-    val label = "$degrees° $word"
-    val text = layouts.getOrPut("h$label") { measurer.measure(label, SkyLabelStyles.Heading) }
-    val top = topInsetPx + 10.dp.toPx()
-    val centerX = size.width / 2f
-    drawLine(SkyColors.Wanderer, Offset(centerX, top), Offset(centerX, top + 7.dp.toPx()), 1.5.dp.toPx())
-    drawText(text, color = SkyColors.StarLabel, topLeft = Offset(centerX - text.size.width / 2f, top + 10.dp.toPx()))
-}
-
-/** Siktet: en tunn ring med fyra skalstreck, som i en stjärnatlas. */
-private fun DrawScope.drawReticle(camera: FrameCamera, selection: ObjectDetails, progress: Float) {
-    val point = FloatArray(2)
-    val d = selection.direction
-    if (!camera.projectEquatorial(d[0], d[1], d[2], point)) return
-    val center = Offset(point[0], point[1])
-    // Startar stort och drar ihop sig mot objektet.
-    val radius = (if (selection.kind == ObjectKind.CONSTELLATION) 34.dp else 20.dp).toPx() * (2f - progress)
-    val color = SkyColors.Wanderer.copy(alpha = progress.coerceIn(0f, 1f))
-    val stroke = 1.25.dp.toPx()
-    drawCircle(color, radius, center, style = Stroke(stroke))
-    val tick = 7.dp.toPx()
-    val gap = 3.dp.toPx()
-    drawLine(color, center + Offset(0f, -radius - gap), center + Offset(0f, -radius - gap - tick), stroke)
-    drawLine(color, center + Offset(0f, radius + gap), center + Offset(0f, radius + gap + tick), stroke)
-    drawLine(color, center + Offset(-radius - gap, 0f), center + Offset(-radius - gap - tick, 0f), stroke)
-    drawLine(color, center + Offset(radius + gap, 0f), center + Offset(radius + gap + tick, 0f), stroke)
-}
+private val LABEL_SIN = sin(Math.toRadians(-4.0)).toFloat()
+private val LABEL_COS = cos(Math.toRadians(-4.0)).toFloat()

@@ -1,4 +1,4 @@
-package com.stellidex.app.sky
+package com.stellidex.app.settings
 
 import android.Manifest
 import android.app.LocaleManager
@@ -15,19 +15,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +42,26 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stellidex.app.R
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.stellidex.app.sky.JellyButton
+import com.stellidex.app.sky.SkyViewModel
+import com.stellidex.app.ui.Nunito
+import com.stellidex.app.ui.SkyColors
+import com.stellidex.app.ui.SkyShapes
+import com.stellidex.app.ui.jelly
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import com.stellidex.catalog.PlaceMatch
 import com.stellidex.data.LocationSource
 import kotlinx.coroutines.delay
@@ -63,33 +79,52 @@ import java.util.Locale
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsSheet(viewModel: SkyViewModel, onDismiss: () -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+fun SettingsScreen(viewModel: SkyViewModel, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    // Text utan egen färg ska bli ljus på den mörka sidan.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides SkyColors.OnSurface) {
+    Box(Modifier.fillMaxSize().background(SkyColors.Dusk), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
+                .widthIn(max = 640.dp)
                 .fillMaxWidth()
-                .imePadding()
-                .padding(bottom = 24.dp),
+                .verticalScroll(rememberScrollState())
+                .safeDrawingPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(horizontal = 28.dp),
-            )
-            LocationSection(viewModel, onDone = onDismiss)
-            LanguageSection(onDismiss)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                JellyButton(R.drawable.ic_back, stringResource(R.string.back), onClick = onBack)
+                Text(stringResource(R.string.settings_title), fontFamily = Nunito, fontSize = 28.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
+            }
+            // Varje del ligger i sin egen gelé-yta, en nivå ner från knapparna.
+            SettingsCard { LocationSection(viewModel, onDone = onBack) }
+            SettingsCard { LanguageSection(onBack) }
+            Spacer(Modifier.height(16.dp))
         }
     }
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .jelly(RoundedCornerShape(SkyShapes.Panel), elevation = 12.dp)
+            .padding(top = 4.dp, bottom = 12.dp),
+    ) { content() }
 }
 
 @Composable
 private fun SectionTitle(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 4.dp),
+        fontFamily = Nunito,
+        fontSize = 18.sp,
+        fontWeight = FontWeight(800),
+        color = SkyColors.OnSurfaceVariant,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 4.dp),
     )
 }
 
@@ -188,8 +223,9 @@ private fun LocationSection(viewModel: SkyViewModel, onDone: () -> Unit) {
         )
     }
     if (results.isNotEmpty()) {
-        LazyColumn(Modifier.heightIn(max = 300.dp)) {
-            items(results) { match ->
+        // Panelen scrollar själv, så träffarna ligger i en vanlig kolumn (högst 25 st).
+        Column {
+            results.forEach { match ->
                 Column(
                     Modifier
                         .fillMaxWidth()

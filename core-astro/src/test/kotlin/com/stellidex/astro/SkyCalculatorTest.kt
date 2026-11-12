@@ -117,6 +117,27 @@ class SkyCalculatorTest {
     }
 
     @Test
+    fun `stjarnbilden for kanda stjarnor`() {
+        assertEquals("UMi", SkyCalculator.constellationOf(polarisRa, polarisDec))
+        assertEquals("CMa", SkyCalculator.constellationOf(siriusRa, siriusDec))
+        assertEquals("Ori", SkyCalculator.constellationOf(88.79, 7.41)) // Betelgeuse
+    }
+
+    @Test
+    fun `nasta fullmane efter den 11 november 2026 ar den 24 november`() {
+        val next = SkyCalculator.nextMoonPhase(180.0, utcMillis(2026, 11, 11, 0, 0))!!
+        assertEquals(utcMillis(2026, 11, 24, 15, 0).toDouble(), next.toDouble(), 24 * 3600_000.0)
+    }
+
+    @Test
+    fun `Saturnus har ringlutning och fasvinklar ar rimliga`() {
+        val bodies = SkyCalculator.solarSystem(utcMillis(2026, 11, 11, 20, 0), stockholm).associateBy { it.body }
+        assertTrue(kotlin.math.abs(bodies.getValue(SolarBody.SATURN).ringTiltDeg) < 30.0)
+        // De yttre planeterna ses nästan helt belysta från jorden.
+        assertTrue(bodies.getValue(SolarBody.JUPITER).phaseAngleDeg < 12.0)
+    }
+
+    @Test
     fun `Polstjarnan gar aldrig ner i Stockholm`() {
         val result = SkyCalculator.riseSet(polarisRa, polarisDec, utcMillis(2026, 11, 11, 12, 0), stockholm)
         assertNull(result.riseEpochMillis)

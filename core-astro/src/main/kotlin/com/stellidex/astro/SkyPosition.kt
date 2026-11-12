@@ -13,6 +13,8 @@ import io.github.cosinekitty.astronomy.equator
 import io.github.cosinekitty.astronomy.horizon
 import io.github.cosinekitty.astronomy.illumination
 import io.github.cosinekitty.astronomy.moonPhase
+import io.github.cosinekitty.astronomy.searchMoonPhase
+import io.github.cosinekitty.astronomy.constellation
 import io.github.cosinekitty.astronomy.rotationEqjHor
 import io.github.cosinekitty.astronomy.searchRiseSet
 import kotlin.math.PI
@@ -62,6 +64,10 @@ data class BodyState(
     val magnitude: Double,
     /** Andel av skivan som är belyst, 0–1 (för månen: 0 = nymåne, 1 = fullmåne). */
     val illuminatedFraction: Double,
+    /** Vinkeln sol–objekt–jorden i grader: 0 = helt belyst sett härifrån, 180 = bara baksidan belyst. */
+    val phaseAngleDeg: Double = 0.0,
+    /** Bara Saturnus: hur mycket ringarna lutar mot oss, i grader (0 = rakt från kanten). */
+    val ringTiltDeg: Double = 0.0,
     /** Bara månen: fasvinkel 0–360° (0 = ny, 90 = första kvarteret, 180 = full, 270 = sista kvarteret). */
     val moonPhaseAngleDeg: Double? = null,
 )
@@ -154,6 +160,8 @@ object SkyCalculator {
                 distanceAu = position.dist,
                 magnitude = light.mag,
                 illuminatedFraction = if (body == SolarBody.SUN) 1.0 else light.phaseFraction,
+                phaseAngleDeg = if (body == SolarBody.SUN) 0.0 else light.phaseAngle,
+                ringTiltDeg = if (body == SolarBody.SATURN) light.ringTilt else 0.0,
                 moonPhaseAngleDeg = if (body == SolarBody.MOON) moonPhase(time) else null,
             )
         }
@@ -187,6 +195,16 @@ object SkyCalculator {
         val set = searchRiseSet(body, observer, Direction.Set, start, SEARCH_DAYS)
         return RiseSet(rise?.toMillisecondsSince1970(), set?.toMillisecondsSince1970())
     }
+
+    /** IAU-förkortningen ("Ori") för stjärnbilden som en punkt på himlen (J2000) ligger i. */
+    fun constellationOf(raDeg: Double, decDeg: Double): String = constellation(raDeg / 15.0, decDeg).symbol
+
+    /**
+     * Nästa gång månen når en viss fas efter [fromEpochMillis].
+     * @param phaseDeg 0 = nymåne, 90 = första kvarteret, 180 = fullmåne, 270 = sista kvarteret
+     */
+    fun nextMoonPhase(phaseDeg: Double, fromEpochMillis: Long): Long? =
+        searchMoonPhase(phaseDeg, Time.fromMillisecondsSince1970(fromEpochMillis), 40.0)?.toMillisecondsSince1970()
 
     private fun GeoLocation.toObserver() = Observer(latitudeDeg, longitudeDeg, heightMeters)
 

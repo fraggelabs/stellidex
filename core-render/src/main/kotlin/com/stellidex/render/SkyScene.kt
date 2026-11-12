@@ -28,16 +28,21 @@ class SkySprite(
     enum class Kind(internal val shaderId: Int) { PLANET(0), SUN(1), MOON(2), GALAXY(3) }
 }
 
-/** Ungefärlig färg för en stjärna utifrån färgindex B−V: blåvit (hett) → gulvit → orangeröd (svalt). */
+/**
+ * Ungefärlig färg för en stjärna utifrån färgindex B−V: blåvit (hett) → gulvit → orangeröd (svalt).
+ * Färgen blandas till hälften med appens varmvita stjärnfärg (#EDE6D6), så att himlen håller ihop
+ * men man ändå ser att Betelgeuse är orange och Rigel blåvit.
+ */
 internal fun starColor(bv: Float): FloatArray {
-    if (bv.isNaN()) return floatArrayOf(1f, 1f, 1f)
+    val warmWhite = floatArrayOf(0.929f, 0.902f, 0.839f)
+    if (bv.isNaN()) return warmWhite
     val x = bv.coerceIn(BV_STOPS.first(), BV_STOPS.last())
     var i = 0
     while (i < BV_STOPS.size - 2 && x > BV_STOPS[i + 1]) i++
     val t = (x - BV_STOPS[i]) / (BV_STOPS[i + 1] - BV_STOPS[i])
     val a = BV_COLORS[i]
     val b = BV_COLORS[i + 1]
-    return FloatArray(3) { a[it] + (b[it] - a[it]) * t }
+    return FloatArray(3) { (a[it] + (b[it] - a[it]) * t) * 0.5f + warmWhite[it] * 0.5f }
 }
 
 private val BV_STOPS = floatArrayOf(-0.4f, 0.0f, 0.3f, 0.6f, 1.0f, 1.5f, 2.0f)

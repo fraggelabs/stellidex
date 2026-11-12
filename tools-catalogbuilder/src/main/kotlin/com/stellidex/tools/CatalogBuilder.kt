@@ -97,6 +97,16 @@ fun main(args: Array<String>) {
     File(assetsDir, "names_en.tsv").writeBytes(CatalogFormat.writeNames(english.toSortedMap()))
     File(assetsDir, "names_sv.tsv").writeBytes(CatalogFormat.writeNames(swedish.toSortedMap()))
 
+    // Stjärntyp (spektralklass, t.ex. "M2Ib") för stjärnor med namn – det är bara de som visas i appen.
+    val namedHips = english.keys.filter { it.startsWith("hip:") }.map { it.removePrefix("hip:").toInt() }.toSet()
+    val spectral = File(dataDir, "hipparcos_sptype.tsv").readLines().mapNotNull { line ->
+        val cols = line.split('\t').map { it.trim() }
+        val hip = cols.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+        val type = cols.getOrNull(1)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+        if (hip in namedHips) "hip:$hip" to type else null
+    }.toMap()
+    File(assetsDir, "spectral.tsv").writeBytes(CatalogFormat.writeNames(spectral.toSortedMap()))
+
     // Orter: bygg om data/places.tsv från GeoNames om råfilerna finns, kopiera sedan till appen.
     val placesFile = File(dataDir, "places.tsv")
     if (PlacesBuilder.buildIfRawAvailable(File(dataDir.parentFile, "raw/geonames"), placesFile)) {

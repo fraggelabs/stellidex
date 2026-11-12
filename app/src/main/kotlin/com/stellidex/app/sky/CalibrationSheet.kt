@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,25 +40,24 @@ import kotlin.math.sin
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CalibrationSheet(onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+fun CalibrationPanelContent(onDismiss: () -> Unit) {
+    run {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 28.dp)
-                .padding(bottom = 28.dp),
+                .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FigureEightAnimation(
                 Modifier
                     .fillMaxWidth()
-                    .height(150.dp),
+                    .height(120.dp),
             )
-            Text(stringResource(R.string.calibration_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.calibration_title), style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(800)), color = com.stellidex.app.ui.SkyColors.OnSurface)
             Text(
                 stringResource(R.string.calibration_body),
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = com.stellidex.app.ui.SkyColors.OnSurfaceVariant,
             )
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.close))

@@ -4,6 +4,7 @@ import android.app.Application
 import com.stellidex.catalog.CatalogFormat
 import com.stellidex.catalog.Constellation
 import com.stellidex.catalog.StarCatalog
+import com.stellidex.data.LayerSettings
 import com.stellidex.data.LocationRepository
 import com.stellidex.sensors.DeviceOrientationSource
 import kotlinx.coroutines.CoroutineScope
@@ -28,9 +29,14 @@ class StellidexApp : Application() {
 
     val locations: LocationRepository by lazy { LocationRepository(this, applicationScope) }
 
+    val layers: LayerSettings by lazy { LayerSettings(this, applicationScope) }
+
     /** Namn på himlaobjekt för ett språk ("sv" ger svenska, allt annat engelska). */
     fun loadNames(languageCode: String): Map<String, String> =
         CatalogFormat.readNames(readAsset(if (languageCode == "sv") "names_sv.tsv" else "names_en.tsv"))
+
+    /** Spektralklass för stjärnor med namn ("hip:27989" → "M2Ib"). */
+    fun loadSpectralTypes(): Map<String, String> = CatalogFormat.readNames(readAsset("spectral.tsv"))
 
     private fun readAsset(name: String): ByteArray = assets.open(name).use { it.readBytes() }
 }
