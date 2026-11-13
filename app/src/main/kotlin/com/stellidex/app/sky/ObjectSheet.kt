@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -69,15 +70,20 @@ import kotlin.math.sqrt
  * sol, måne och planeter) och all fakta.
  *
  * @param onPeekHeight den korta delens höjd, så att arket kan stanna precis där från början
+ * @param sidePanel visas som en fristående panel vid sidan (liggande läge och bred skärm): rundad
+ *   runt om, utan draghandtag, allt på en gång och en mindre bild – himlen ska synas bredvid
  */
 @Composable
-fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight: (Dp) -> Unit) {
+fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight: (Dp) -> Unit, sidePanel: Boolean = false) {
     val density = LocalDensity.current
+    val shape = if (sidePanel) RoundedCornerShape(SkyShapes.Sheet) else RoundedCornerShape(topStart = SkyShapes.Sheet, topEnd = SkyShapes.Sheet)
     Column(
         Modifier
             .fillMaxWidth()
+            .then(if (sidePanel) Modifier.fillMaxHeight() else Modifier)
             // Samma gelé som panelerna, med den violetta skuggan (arket ligger högst av allt).
-            .jelly(RoundedCornerShape(topStart = SkyShapes.Sheet, topEnd = SkyShapes.Sheet), elevation = 24.dp)
+            .jelly(shape, elevation = 24.dp)
+            .clip(shape)
             .verticalScroll(rememberScrollState()),
     ) {
         // Den korta delen: det man ser innan man drar upp arket.
@@ -88,7 +94,11 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
                 .padding(start = 24.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(end = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(SkyColors.Constellation.copy(alpha = 0.35f)))
+            if (sidePanel) {
+                Spacer(Modifier.height(4.dp))
+            } else {
+                Box(Modifier.align(Alignment.CenterHorizontally).padding(end = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(SkyColors.Constellation.copy(alpha = 0.35f)))
+            }
             // Etiketten får all plats utom stängknappen (inte bara halva raden), annars klipps
             // stjärnbildens namn bort ("Planet i").
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -110,7 +120,7 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
         }
 
         // Resten, som kommer fram när man drar upp arket.
-        Box(Modifier.fillMaxWidth().height(280.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(if (sidePanel) 200.dp else 280.dp), contentAlignment = Alignment.Center) {
             ObjectPicture(details, Modifier.fillMaxSize())
         }
         val facts = details.facts.filter { it.label != FactLabel.LATIN_NAME }
@@ -118,7 +128,7 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
             Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) { FactList(facts) }
         }
         Spacer(Modifier.height(16.dp))
-        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        if (!sidePanel) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 

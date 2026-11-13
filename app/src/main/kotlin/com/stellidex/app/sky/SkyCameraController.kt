@@ -16,7 +16,8 @@ import kotlin.math.sin
  *  - Följ telefonen: riktningen kommer från sensorerna, utjämnas och korrigeras till sann norr.
  *  - Manuellt: användaren drar runt himlen med fingret.
  *
- * [onFrame] anropas på grafiktråden; övriga metoder från UI-tråden. Därför är fälten @Volatile.
+ * Allt anropas från UI-tråden ([onFrame] en gång per skärmuppdatering); fälten är @Volatile för att
+ * grafiktråden och sensortråden också läser dem.
  */
 class SkyCameraController(private val orientation: DeviceOrientationSource) : CameraController {
 
@@ -44,7 +45,7 @@ class SkyCameraController(private val orientation: DeviceOrientationSource) : Ca
     @Volatile
     private var manualAltitudeDeg = 25f
 
-    // Används bara på grafiktråden.
+    // Används bara i onFrame.
     private val smoother = OrientationSmoother()
     private val target = FloatArray(4)
     private val deviceToWorld = FloatArray(9)
@@ -54,7 +55,7 @@ class SkyCameraController(private val orientation: DeviceOrientationSource) : Ca
         val dt = if (lastFrameNanos == 0L) 0.016f else ((frameTimeNanos - lastFrameNanos) / 1e9f).coerceIn(0.001f, 0.1f)
         lastFrameNanos = frameTimeNanos
 
-        if (followDevice && orientation.readLatest(target)) {
+        if (followDevice && orientation.readAt(frameTimeNanos, target)) {
             Quaternion.toRotationMatrix(smoother.update(target, dt), deviceToWorld)
             deviceRotationToView(deviceToWorld, declinationDeg + headingAdjustDeg, outWorldToEye)
         } else {

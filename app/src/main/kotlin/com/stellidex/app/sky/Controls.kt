@@ -84,7 +84,11 @@ fun JellyButton(
  * neutral och visar en "följ"-ikon. Ett tryck börjar följa telefonen igen.
  */
 @Composable
-fun CompassButton(headingDeg: Float, word: String, following: Boolean, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun CompassButton(heading: () -> Float, words: List<String>, following: Boolean, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // Riktningen läses här inne, inte av den som anropar: den ändras hela tiden när man vrider, och
+    // då ska bara kompassknappen ritas om – inte hela himmelsvyn runt den.
+    val headingDeg = heading()
+    val word = words[((headingDeg / 45f).roundToInt() % 8 + 8) % 8]
     val interaction = remember { MutableInteractionSource() }
     val top by animateColorAsState(if (following) Color(0xFF3F6E69) else SkyColors.JellyTop, label = "topp")
     val bottom by animateColorAsState(if (following) Color(0xFF2B4D52) else SkyColors.JellyBottom, label = "botten")

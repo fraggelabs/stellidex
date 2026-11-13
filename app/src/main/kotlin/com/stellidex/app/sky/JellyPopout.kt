@@ -1,5 +1,15 @@
 package com.stellidex.app.sky
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+
 import android.graphics.RuntimeShader
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -101,6 +111,7 @@ fun rememberPopoutState(visible: Boolean): PopoutState {
  * @param anchor knappens läge på skärmen (i pixlar), från [onGloballyPositioned][androidx.compose.ui.layout.onGloballyPositioned]
  * @param anchorRadius knappens hörnradie (halva höjden för en rund knapp eller pill)
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BoxScope.JellyPopout(
     visible: Boolean,
@@ -117,6 +128,11 @@ fun BoxScope.JellyPopout(
     // Innehållets storlek sparas även när panelen är stängd, så att nästa öppning vet sin höjd från start.
     var contentSize by remember { mutableStateOf(IntSize.Zero) }
     val screenWidth = LocalWindowInfo.current.containerSize.width.toFloat()
+    val screenHeight = LocalWindowInfo.current.containerSize.height.toFloat()
+    // Systemfälten (även när de är dolda i nattläget), så att panelen aldrig hamnar under dem.
+    val bars = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
+    val safeTop = bars.getTop(density).toFloat()
+    val safeBottom = bars.getBottom(density).toFloat()
     if (anchor == null || (!visible && !state.isShowing)) return
 
     if (visible) {
@@ -126,6 +142,7 @@ fun BoxScope.JellyPopout(
     }
 
     val shader = remember { RuntimeShader(POPOUT_SHADER) }
+    val scroll = rememberScrollState()
 
     with(density) {
         val gap = 5.dp.toPx()
@@ -144,6 +161,16 @@ fun BoxScope.JellyPopout(
         val widthPx = width.toPx().coerceAtMost(screenWidth - 2f * edgeMargin).coerceAtLeast(1f)
         val widthDp = widthPx.toDp()
         val heightPx = contentSize.height.toFloat().coerceAtLeast(1f)
+        // Så hög får panelen bli: från knappen till skärmens kant (med lite luft). I liggande läge
+        // räcker inte höjden alltid till allt – då rullar innehållet i stället för att skjutas ut.
+        val edgeAir = 8.dp.toPx()
+        val maxHeightPx = when (direction) {
+            // Uppåt stannar panelen under knappraden högst upp (kompassen, sök), så att den inte
+            // hamnar under dem i liggande läge.
+            PopoutDirection.ABOVE -> anchor.top + overlap - safeTop - TOP_BUTTON_ROW.toPx()
+            PopoutDirection.BELOW -> screenHeight - safeBottom - edgeAir - (anchor.bottom - overlap)
+            PopoutDirection.UNDER_PILL -> screenHeight - safeBottom - edgeAir - (anchor.bottom + gap)
+        }.coerceAtLeast(120.dp.toPx())
         val left = if (alignRight && direction != PopoutDirection.UNDER_PILL) nearEdge - widthPx else nearEdge
         // Panelens slutliga läge.
         val target = when (direction) {
@@ -201,6 +228,7 @@ fun BoxScope.JellyPopout(
             Modifier
                 .offset { IntOffset(target.left.roundToInt(), target.top.roundToInt()) }
                 .width(widthDp)
+                .heightIn(max = maxHeightPx.toDp())
                 .onSizeChanged { contentSize = it }
                 .graphicsLayer {
                     alpha = (t / 0.35f).coerceIn(0f, 1f)
@@ -213,12 +241,15 @@ fun BoxScope.JellyPopout(
                 }
                 // Tryck inuti panelen ska inte nå lagret under som stänger den.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .moreBelowArrow(scroll, bottomPad = 16.dp + if (direction == PopoutDirection.ABOVE) buttonRoom else 0.dp)
                 // Knappen går en bit in i panelens hörn – lämna plats för den, så att första (nedåt)
                 // eller sista (uppåt) raden inte hamnar under den.
                 .padding(
                     top = 16.dp + if (direction == PopoutDirection.BELOW) buttonRoom else 0.dp,
                     bottom = 16.dp + if (direction == PopoutDirection.ABOVE) buttonRoom else 0.dp,
-                ),
+                )
+                .then(Modifier.scrollFade(scroll))
+                .verticalScroll(scroll),
         ) {
             CompositionLocalProvider(LocalContentColor provides SkyColors.OnSurface) { content() }
         }
@@ -230,6 +261,80 @@ fun BoxScope.JellyPopout(
  * hela vägen in i den igen, så att inget av den syns utanför knappen när den tonas bort sist.
  */
 private const val POP_START_SCALE = 0f
+
+/** Knappraden högst upp: dess höjd plus lite luft. Panelerna som fälls ut uppåt stannar under den. */
+private val TOP_BUTTON_ROW = 74.dp
+
+/**
+ * När innehållet inte får plats och rullar tonas det ut mjukt mot kanten där det finns mer, i
+ * stället för att klippas av mitt i en rad. Dessutom syns det att man kan rulla: en smal rullstav
+ * vid högerkanten och en liten pil nedåt så länge det finns mer under.
+ */
+private fun Modifier.scrollFade(scroll: androidx.compose.foundation.ScrollState): Modifier =
+    graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val fade = 36.dp.toPx()
+            if (scroll.canScrollBackward) {
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black, startY = 0f, endY = fade),
+                    size = androidx.compose.ui.geometry.Size(size.width, fade),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+            if (scroll.canScrollForward) {
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = size.height - fade, endY = size.height),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - fade),
+                    size = androidx.compose.ui.geometry.Size(size.width, fade),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+            if (scroll.maxValue <= 0) return@drawWithContent
+
+            // Rullstaven: lika lång som andelen som syns, och där man är i listan.
+            val edge = 8.dp.toPx()
+            val track = size.height - edge * 2
+            val total = size.height + scroll.maxValue
+            val thumb = (track * size.height / total).coerceAtLeast(24.dp.toPx())
+            val y = edge + (track - thumb) * scroll.value / scroll.maxValue
+            val barWidth = 4.dp.toPx()
+            drawRoundRect(
+                SkyColors.OnSurface.copy(alpha = 0.45f),
+                topLeft = androidx.compose.ui.geometry.Offset(size.width - barWidth - 6.dp.toPx(), y),
+                size = androidx.compose.ui.geometry.Size(barWidth, thumb),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(barWidth / 2),
+            )
+        }
+
+/**
+ * En liten pil nedåt i den tomma kanten under listan så länge det finns mer att rulla fram – den
+ * ligger utanför raderna så att den aldrig hamnar ovanpå text.
+ */
+private fun Modifier.moreBelowArrow(scroll: androidx.compose.foundation.ScrollState, bottomPad: Dp): Modifier =
+    drawWithContent {
+            drawContent()
+            if (scroll.canScrollForward) {
+                val cx = size.width / 2
+                val cy = size.height - bottomPad.toPx() + 7.dp.toPx()
+                val w = 8.dp.toPx()
+                val h = 4.dp.toPx()
+                val chevron = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx - w, cy - h)
+                    lineTo(cx, cy + h)
+                    lineTo(cx + w, cy - h)
+                }
+                drawPath(
+                    chevron,
+                    SkyColors.OnSurface.copy(alpha = 0.8f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 2.5.dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                    ),
+                )
+            }
+        }
 
 private fun androidx.compose.ui.graphics.Color.toArgbInt(): Int = android.graphics.Color.argb(alpha, red, green, blue)
 

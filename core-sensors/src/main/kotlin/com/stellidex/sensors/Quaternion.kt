@@ -89,6 +89,22 @@ object Quaternion {
         return normalize(out)
     }
 
+    /** Två vridningar efter varandra: först [b], sedan [a] (som matriserna a · b). */
+    fun multiply(a: FloatArray, b: FloatArray, out: FloatArray = FloatArray(4)): FloatArray {
+        val x = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1]
+        val y = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0]
+        val z = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3]
+        val w = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]
+        out[0] = x; out[1] = y; out[2] = z; out[3] = w
+        return normalize(out)
+    }
+
+    /** Den omvända vridningen. */
+    fun inverse(q: FloatArray, out: FloatArray = FloatArray(4)): FloatArray {
+        out[0] = -q[0]; out[1] = -q[1]; out[2] = -q[2]; out[3] = q[3]
+        return out
+    }
+
     private fun normalize(q: FloatArray): FloatArray {
         val length = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3])
         if (length > 0f) for (i in 0..3) q[i] /= length

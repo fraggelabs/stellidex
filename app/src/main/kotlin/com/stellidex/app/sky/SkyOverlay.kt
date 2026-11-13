@@ -29,6 +29,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.stellidex.app.ui.SkyColors
+import com.stellidex.astro.SolarBody
 import com.stellidex.app.ui.SkyLabelStyles
 import com.stellidex.app.ui.SkyMotion
 import com.stellidex.data.Layers
@@ -73,6 +74,19 @@ fun SkyOverlay(
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val layouts = remember { HashMap<String, TextLayoutResult>() }
 
+    // Mät upp namnen i förväg, några per bildruta efter starten. Annars mäts ett namn första gången
+    // det kommer in i bild – mitt i en snabb vridning, där det kostar en bildruta.
+    LaunchedEffect(constellationLabels, starLabels, bodyLabels) {
+        val pending = constellationLabels.map { Triple(it.text, SkyLabelStyles.Constellation, "c") } +
+            constellationLabels.map { Triple(it.text, SkyLabelStyles.ConstellationLit, "cl") } +
+            bodyLabels.map { Triple(it.text, SkyLabelStyles.Wanderer, "w") } +
+            starLabels.map { Triple(it.text, SkyLabelStyles.Star, "s") }
+        for (batch in pending.chunked(PREMEASURE_PER_FRAME)) {
+            withFrameNanos { }
+            for ((text, style, key) in batch) layouts.getOrPut(key + text) { measurer.measure(text, style) }
+        }
+    }
+
     // En räknare som ändras varje bildruta; att läsa den i ritkoden gör att bara ritningen görs om.
     var frameTick by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
@@ -111,8 +125,8 @@ fun SkyOverlay(
     val satelliteGlow = remember { com.stellidex.app.ui.GlowShader() }
 
     Canvas(modifier.fillMaxSize()) {
-        frameTick // läs av för att ritas om varje bildruta
-        val camera = renderer.frameCamera ?: return@Canvas
+        // Kameran för just den här skärmuppdateringen (inte "den senaste"), så att namnen följer himlen.
+        val camera = renderer.cameraAt(frameTick) ?: return@Canvas
         val point = FloatArray(2)
         val nowMillis = System.currentTimeMillis()
         val satDirection = FloatArray(3)
@@ -224,7 +238,14 @@ fun SkyOverlay(
         // Ordningen avgör vem som vinner när etiketter krockar: viktigast först.
         if (layers.solarSystem) {
             for (body in bodyLabels) {
-                label(body, SkyLabelStyles.Wanderer, "w", SkyColors.Wanderer, centered = false, offsetPx = 14.dp.toPx())
+                // Solens och månens skivor växer med zoomen och skärmen (se SkyRenderer.drawSprites);
+                // namnet ställs utanför skivans kant, inte på ett fast avstånd från mitten.
+                val disc = when ((body.obj as? SkyObject.Body)?.body) {
+                    SolarBody.SUN -> maxOf(1.1f * camera.pixelsPerDegree, 9.dp.toPx())
+                    SolarBody.MOON -> maxOf(0.9f * camera.pixelsPerDegree, 8.dp.toPx())
+                    else -> 0f
+                }
+                label(body, SkyLabelStyles.Wanderer, "w", SkyColors.Wanderer, centered = false, offsetPx = maxOf(14.dp.toPx(), disc + 8.dp.toPx()))
             }
         }
         if (layers.stars) {
@@ -432,6 +453,9 @@ private fun DrawScope.drawCompassPoints(
         drawText(text, color = SkyColors.Constellation.copy(alpha = if (main) 0.95f else 0.55f), topLeft = topLeft)
     }
 }
+
+/** Så många namn som mäts upp i förväg per bildruta (litet nog att aldrig kosta en bildruta). */
+private const val PREMEASURE_PER_FRAME = 6
 
 private val LABEL_SIN = sin(Math.toRadians(-4.0)).toFloat()
 private val LABEL_COS = cos(Math.toRadians(-4.0)).toFloat()

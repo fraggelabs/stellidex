@@ -60,6 +60,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -85,7 +86,7 @@ import java.util.Locale
  * ur sin knapp. Inställningarna hålls medvetet få, så att panelen förblir liten och lugn.
  */
 @Composable
-fun ColumnScope.SettingsPanelContent(viewModel: SkyViewModel, onDismiss: () -> Unit) {
+fun ColumnScope.SettingsPanelContent(viewModel: SkyViewModel, onDismiss: () -> Unit, onAbout: () -> Unit) {
     Text(
         stringResource(R.string.settings_title),
         fontFamily = Nunito,
@@ -101,6 +102,26 @@ fun ColumnScope.SettingsPanelContent(viewModel: SkyViewModel, onDismiss: () -> U
     }
     LocationSection(viewModel, onDone = onDismiss)
     LanguageSection(onDismiss)
+    Spacer(Modifier.height(8.dp))
+    AboutRow(onAbout)
+}
+
+/** Sista raden: Om Stellidex (källor, uppgifter, licenser). */
+@Composable
+private fun AboutRow(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .jellyPress(interaction, strength = 0.3f)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = SkyColors.Muted, modifier = Modifier.size(22.dp))
+        Text(stringResource(R.string.settings_about), fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface)
+    }
 }
 
 @Composable

@@ -22,15 +22,15 @@ interface CameraController {
  * Använder samma stereografiska projektion som shaders (se [Shaders]).
  */
 class FrameCamera(
-    private val worldToEye: FloatArray,
-    private val equatorialToEye: FloatArray,
+    internal val worldToEye: FloatArray,
+    internal val equatorialToEye: FloatArray,
     /** Riktningen "rakt upp" uttryckt i stjärnkatalogens koordinater. */
     private val upInEquatorial: FloatArray,
     val width: Int,
     val height: Int,
     /** Bildens halva bredd och höjd i projektionens enheter. */
-    private val halfX: Float,
-    private val halfY: Float,
+    internal val halfX: Float,
+    internal val halfY: Float,
     val fovDeg: Float,
 ) {
     /** Hur många pixlar en grad på himlen motsvarar mitt i bilden. */

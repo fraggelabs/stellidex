@@ -67,13 +67,30 @@ class SkyRenderer(
     private val lineCount = IntArray(constellations.size)
     private var lastFrameNanos = 0L
 
-    /** Senast ritade bildrutans kamera. Läses av textlagret. */
+    /**
+     * Senast uträknade kameran: den som himlen ritas med. Räknas ut en gång per skärmuppdatering
+     * i [requestFrame], av en enda tråd i taget.
+     */
     @Volatile
     var frameCamera: FrameCamera? = null
         private set
 
+    private var latestTime = Long.MIN_VALUE
+    private val lock = Any()
+
+    /** De senaste kamerorna med sina tider, så att textlagret kan hämta den för sin egen bildruta. */
+    private val history = arrayOfNulls<FrameCamera>(HISTORY)
+    private val historyTimes = LongArray(HISTORY)
+    private var historyNext = 0
+
+    @Volatile
     private var width = 1
+
+    @Volatile
     private var height = 1
+
+    private val prepWorldToEye = FloatArray(9)
+    private val prepEquatorialToEye = FloatArray(9)
 
     private var starProgram = 0
     private var flatProgram = 0
@@ -119,30 +136,72 @@ class SkyRenderer(
         GLES30.glViewport(0, 0, width, height)
     }
 
+    /**
+     * Räknar ut kameran för skärmuppdateringen med tiden [frameTimeNanos]. Anropas en gång per
+     * uppdatering: från vsync-tråden när himlen följer enheten, från gränssnittstråden när man styr
+     * med fingret (då har fingrets rörelse för bildrutan redan kommit in – annars hinner den ibland
+     * med och ibland inte, och himlen rör sig ojämnt).
+     */
+    fun requestFrame(frameTimeNanos: Long) = synchronized(lock) {
+        if (frameTimeNanos <= latestTime) return@synchronized
+        latestTime = frameTimeNanos
+        computeCamera(frameTimeNanos)?.let {
+            frameCamera = it
+            history[historyNext] = it
+            historyTimes[historyNext] = frameTimeNanos
+            historyNext = (historyNext + 1) % HISTORY
+        }
+    }
+
+    /**
+     * Kameran för skärmuppdateringen närmast [frameTimeNanos]. Textlagret ritar ibland så sent att
+     * nästa uppdaterings kamera redan är uträknad; med sin egen bildrutas tid får det samma kamera
+     * som himlen ritade för den uppdateringen.
+     */
+    fun cameraAt(frameTimeNanos: Long): FrameCamera? = synchronized(lock) {
+        var best: FrameCamera? = null
+        var bestDistance = Long.MAX_VALUE
+        for (i in 0 until HISTORY) {
+            val c = history[i] ?: continue
+            val distance = kotlin.math.abs(historyTimes[i] - frameTimeNanos)
+            if (distance < bestDistance) { best = c; bestDistance = distance }
+        }
+        best ?: frameCamera
+    }
+
+    private fun computeCamera(frameTimeNanos: Long): FrameCamera? {
+        val fovDeg = camera.onFrame(frameTimeNanos, prepWorldToEye)
+        val scene = scene ?: return null
+        val w = width
+        val h = height
+        // Synfältet gäller skärmens kortaste sida; den andra sidan följer bildförhållandet.
+        val halfShort = (2.0 * tan(Math.toRadians(fovDeg / 4.0))).toFloat() // stereografisk projektion
+        val halfX: Float
+        val halfY: Float
+        if (w <= h) {
+            halfX = halfShort
+            halfY = halfShort * h / w
+        } else {
+            halfY = halfShort
+            halfX = halfShort * w / h
+        }
+        multiply(prepWorldToEye, scene.equatorialToLocal, prepEquatorialToEye)
+        val up = scene.equatorialToLocal.copyOfRange(6, 9)
+        return FrameCamera(prepWorldToEye.copyOf(), prepEquatorialToEye.copyOf(), up, w, h, halfX, halfY, fovDeg)
+    }
+
     override fun onDrawFrame(gl: GL10?) {
         val night = nightMode
         GLES30.glClearColor(lerp(ZENITH[0], 0.035f, night), lerp(ZENITH[1], 0f, night), lerp(ZENITH[2], 0f, night), 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
 
-        val fovDeg = camera.onFrame(System.nanoTime(), worldToEye)
         val scene = scene ?: return
-
-        // Synfältet gäller skärmens kortaste sida; den andra sidan följer bildförhållandet.
-        val halfShort = (2.0 * tan(Math.toRadians(fovDeg / 4.0))).toFloat() // stereografisk projektion
-        val halfX: Float
-        val halfY: Float
-        if (width <= height) {
-            halfX = halfShort
-            halfY = halfShort * height / width
-        } else {
-            halfY = halfShort
-            halfX = halfShort * width / height
-        }
-        multiply(worldToEye, scene.equatorialToLocal, equatorialToEye)
-
-        val up = scene.equatorialToLocal.copyOfRange(6, 9)
-        val frame = FrameCamera(worldToEye.copyOf(), equatorialToEye.copyOf(), up, width, height, halfX, halfY, fovDeg)
-        frameCamera = frame
+        val frame = frameCamera ?: return
+        frame.worldToEye.copyInto(worldToEye)
+        frame.equatorialToEye.copyInto(equatorialToEye)
+        val halfX = frame.halfX
+        val halfY = frame.halfY
+        val fovDeg = frame.fovDeg
 
         drawSky(halfX, halfY, night)
         val now = System.nanoTime()
@@ -503,6 +562,8 @@ class SkyRenderer(
     }
 
     companion object {
+        /** Så många skärmuppdateringar bakåt som kamerorna sparas. */
+        private const val HISTORY = 8
         /** Ljussvagaste stjärnor som någonsin visas (ungefär gränsen för blotta ögat). */
         const val MAX_LIMIT_MAG = 6.5f // katalogens gräns
         /**

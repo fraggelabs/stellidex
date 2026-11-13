@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -139,17 +140,21 @@ object SkyType {
     val SheetTitle = Hero
 }
 
-/** Textstilar för etiketterna som ritas direkt på himlen. */
+/**
+ * Textstilar för etiketterna som ritas direkt på himlen. TextMotion.Animated: texten får ligga
+ * mellan hela pixlar, så att namnen glider lika mjukt som stjärnorna i stället för att stega en
+ * pixel i taget och se darriga ut när man vrider runt.
+ */
 object SkyLabelStyles {
-    val Constellation = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(600), fontSize = 15.sp, letterSpacing = 0.4.sp)
-    val ConstellationLit = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 19.sp, letterSpacing = 0.4.sp)
-    val Star = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(600), fontSize = 12.sp)
-    val Wanderer = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 16.sp)
+    val Constellation = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(600), fontSize = 15.sp, letterSpacing = 0.4.sp)
+    val ConstellationLit = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 19.sp, letterSpacing = 0.4.sp)
+    val Star = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(600), fontSize = 12.sp)
+    val Wanderer = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 16.sp)
 
     /** Det man tryckt på: namnet blir stort, så att det syns vad som är valt. */
-    val Selected = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 22.sp)
-    val Cardinal = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 15.sp)
-    val CardinalMinor = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 12.sp)
+    val Selected = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 22.sp)
+    val Cardinal = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 15.sp)
+    val CardinalMinor = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 12.sp)
 }
 
 /** Rörelser. Jelly svänger lite mer än vanliga Expressive-fjädrar: tryck ihop, studsa tillbaka. */

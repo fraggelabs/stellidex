@@ -78,4 +78,32 @@
         <item>väster</item>
         <item>nordväst</item>
     </string-array>
+
+    <!-- Om-sidan -->
+    <string name="settings_about">Om Stellidex</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_tagline">En stjärnkarta som visar vad som lyser där du pekar med telefonen.</string>
+    <string name="about_sources">Var himlen kommer ifrån</string>
+    <string name="about_stars">Stjärnorna</string>
+    <string name="about_stars_body">Hipparcos-katalogen: ESA, 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200. Credit: ESA. Hämtad via CDS/VizieR, Strasbourg. Härifrån kommer läge, ljusstyrka, färg, avstånd och stjärntyp.</string>
+    <string name="about_lines">Stjärnbildernas linjer</string>
+    <string name="about_lines_body">Stellarium, stjärnkulturen Western, av Stellariums team. Appens omgjorda linjefil delas under samma licens.</string>
+    <string name="about_names">Namn</string>
+    <string name="about_names_body">Stjärnornas namn kommer från IAU Catalog of Star Names, av IAU:s Working Group on Star Names. De svenska namnen är appens eget urval.</string>
+    <string name="about_bodies">Sol, måne och planeter</string>
+    <string name="about_bodies_body">Lägena räknas ut med Astronomy Engine av Don Cross. Klotens ytor kommer från Solar System Scope och fakta från NASA:s Planetary Fact Sheet.</string>
+    <string name="about_satellites">Satelliter</string>
+    <string name="about_satellites_body">Banorna hämtas från CelesTrak. Lägena räknas ut med SGP4, efter Vallado, Crawford, Hujsak och Kelso, ”Revisiting Spacetrack Report #3” (2006).</string>
+    <string name="about_places">Orter</string>
+    <string name="about_places_body">Ortnamn och tidszoner kommer från GeoNames.</string>
+    <string name="about_privacy">Dina uppgifter</string>
+    <string name="about_privacy_location">Din plats stannar i telefonen. Den används bara för att räkna ut himlen, och appen skickar den inte vidare.</string>
+    <string name="about_privacy_network">Appen går bara ut på internet för att hämta satellitbanor från CelesTrak. Förfrågan innehåller ingen plats och inget id.</string>
+    <string name="about_privacy_none">Inget konto, ingen spårning, inga annonser.</string>
+    <string name="about_licenses">Licenstexter</string>
+    <string name="about_licenses_body">Byggd med Kotlin, Jetpack Compose och AndroidX från JetBrains och Google, och OkHttp från Square.</string>
+    <string name="about_license_apache">Kotlin, Jetpack Compose, AndroidX, OkHttp</string>
+    <string name="about_license_mit">Astronomy Engine</string>
+    <string name="about_license_ofl">Typsnittet Nunito</string>
+    <string name="action_close">Stäng</string>
 </resources>

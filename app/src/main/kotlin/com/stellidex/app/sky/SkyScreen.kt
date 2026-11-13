@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 
 import androidx.compose.runtime.derivedStateOf
 import com.stellidex.app.settings.SettingsPanelContent
+import com.stellidex.app.settings.AboutSheet
 import com.stellidex.app.ui.SkyColors
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
@@ -118,6 +119,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
         SkyRenderer(viewModel.stars, viewModel.constellations, viewModel.isNamedStar, viewModel.camera, density.density)
     }
     var glView by remember { mutableStateOf<SkyGlView?>(null) }
+    val touching = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
 
     val scene by viewModel.scene.collectAsStateWithLifecycle()
     val bodyLabels by viewModel.bodyLabels.collectAsStateWithLifecycle()
@@ -131,6 +133,20 @@ fun SkyScreen(viewModel: SkyViewModel) {
     val nightMode by viewModel.nightMode.collectAsStateWithLifecycle()
 
     LaunchedEffect(scene) { renderer.scene = scene }
+
+    // Himlens egen tråd räknar ut kameran och ritar i takt med skärmen (se SkyGlView). När man styr
+    // himlen med fingret (drag, nyp, finjustering) görs det i stället här, i samma bildruta som
+    // fingrets rörelse kom in.
+    LaunchedEffect(glView) {
+        val gl = glView ?: return@LaunchedEffect
+        gl.uiDriven = { touching.get() || !viewModel.camera.followDevice }
+        while (true) withFrameNanos { time ->
+            if (gl.uiDriven()) {
+                renderer.requestFrame(time)
+                gl.requestRender()
+            }
+        }
+    }
 
     // "Fullt ritad": första bildrutan där himlen med stjärnor och namn faktiskt syns. Det är den
     // tiden kallstarten mäts mot (mål: under 2 s), inte när det första tomma fönstret visas.
@@ -213,6 +229,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
     var showLayers by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
     // Bara en panel i taget.
     val openSettings = { showLayers = false; showCalibration = false; showSearch = false; showSettings = true }
     // Var knapparna sitter på skärmen, så att panelerna kan växa ut ur dem.
@@ -269,13 +286,21 @@ fun SkyScreen(viewModel: SkyViewModel) {
     val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
     var peekHeight by remember { mutableStateOf(220.dp) }
     val navBar = with(density) { WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp() }
-    LaunchedEffect(selection?.obj) {
-        if (selection != null) sheetState.partialExpand() else sheetState.hide()
+
+    // Bred, låg skärm (telefonen liggande, surfplattan liggande): faktakortet blir en panel vid
+    // sidan, så att himlen och det man tryckt på syns bredvid. Stående behåller arket nerifrån.
+    val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val wide = with(density) { windowSize.width.toDp() >= 600.dp } && windowSize.width > windowSize.height
+    val sidePanelWidth = with(density) { minOf(400.dp, windowSize.width.toDp() * 0.45f) }
+    val currentWide by androidx.compose.runtime.rememberUpdatedState(wide)
+
+    LaunchedEffect(selection?.obj, wide) {
+        if (selection != null && !wide) sheetState.partialExpand() else sheetState.hide()
     }
-    // Drar man ner arket helt avmarkeras objektet.
+    // Drar man ner arket helt avmarkeras objektet (inte när arket bara göms för sidopanelen).
     LaunchedEffect(Unit) {
         snapshotFlow { sheetState.currentValue }.collect { value ->
-            if (value == SheetValue.Hidden && viewModel.selection.value != null) viewModel.select(null)
+            if (value == SheetValue.Hidden && !currentWide && viewModel.selection.value != null) viewModel.select(null)
         }
     }
     // Arkets gelé-gung: en fjäder som räknas om varje bildruta och drivs av arkets acceleration.
@@ -372,7 +397,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
         containerColor = Color.Black,
         sheetContent = {
             val details = rememberLast(selection)
-            if (details != null) {
+            if (details != null && !wide) {
                 Box(
                     Modifier.graphicsLayer {
                         // Gelé: sträckt (högre och smalare) när arket far uppåt, hoptryckt när det far
@@ -414,8 +439,8 @@ fun SkyScreen(viewModel: SkyViewModel) {
                     GuideInsets(
                         left = 8.dp.toPx(),
                         top = (WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp() + 72.dp).toPx(),
-                        right = 8.dp.toPx(),
-                        bottom = (navBar + if (selection != null) peekHeight else 80.dp).toPx(),
+                        right = (if (wide && selection != null) sidePanelWidth + PANEL_MARGIN * 2 else 8.dp).toPx(),
+                        bottom = (navBar + if (selection != null && !wide) peekHeight else 80.dp).toPx(),
                     )
                 },
             )
@@ -428,6 +453,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                         val slop = viewConfiguration.touchSlop
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
+                            touching.set(true)
                             var moved = false
                             var maxPointers = 1
                             var travelled = Offset.Zero
@@ -457,6 +483,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                                     event.changes.forEach { it.consume() }
                                 }
                             } while (event.changes.any { it.pressed })
+                            touching.set(false)
 
                             // I siktesläget är det ringen som väljer, inte fingret.
                             if (!moved && maxPointers == 1 && !aiming) {
@@ -504,7 +531,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 direction = PopoutDirection.ABOVE,
                 onDismiss = { showSettings = false },
             ) {
-                SettingsPanelContent(viewModel, onDismiss = { showSettings = false })
+                SettingsPanelContent(viewModel, onDismiss = { showSettings = false }, onAbout = { showSettings = false; showAbout = true })
             }
             JellyPopout(
                 visible = showSearch,
@@ -556,8 +583,8 @@ fun SkyScreen(viewModel: SkyViewModel) {
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     CompassButton(
-                        headingDeg = heading,
-                        word = compassShort[((heading / 45f).roundToInt() % 8 + 8) % 8],
+                        heading = { heading },
+                        words = compassShort,
                         following = following,
                         description = stringResource(R.string.action_follow_device),
                         onClick = { viewModel.followDevice() },
@@ -597,23 +624,30 @@ fun SkyScreen(viewModel: SkyViewModel) {
 
             // Uppe till höger: hitta något på himlen. Panelen fälls ut nedåt, bort från tangentbordet,
             // så att den aldrig behöver flytta sig. Valet visas sedan med en pil på himlen.
-            JellyButton(
-                R.drawable.ic_search,
-                stringResource(R.string.action_search),
-                onClick = {
-                    if (showSearch) {
-                        keyboard?.hide(); showSearch = false
-                    } else {
-                        showLayers = false; showCalibration = false; showSettings = false; showSearch = true
-                    }
-                },
-                merged = searchMerged,
+            // På bred skärm går den undan medan faktapanelen ligger där.
+            AnimatedVisibility(
+                visible = !(wide && selection != null),
+                enter = fadeIn() + scaleIn(initialScale = 0.8f),
+                exit = fadeOut() + scaleOut(targetScale = 0.8f),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .windowInsetsPadding(barsInsets)
-                    .padding(end = 16.dp, top = 6.dp)
-                    .onGloballyPositioned { searchAnchor = it.boundsInRoot() },
-            )
+                    .padding(end = 16.dp, top = 6.dp),
+            ) {
+                JellyButton(
+                    R.drawable.ic_search,
+                    stringResource(R.string.action_search),
+                    onClick = {
+                        if (showSearch) {
+                            keyboard?.hide(); showSearch = false
+                        } else {
+                            showLayers = false; showCalibration = false; showSettings = false; showSearch = true
+                        }
+                    },
+                    merged = searchMerged,
+                    modifier = Modifier.onGloballyPositioned { searchAnchor = it.boundsInRoot() },
+                )
+            }
 
             // Nere till vänster: inställningar, en panel som fälls ut snett uppåt ur knappen.
             AnimatedVisibility(
@@ -652,6 +686,19 @@ fun SkyScreen(viewModel: SkyViewModel) {
                     modifier = Modifier.onGloballyPositioned { layersAnchor = it.boundsInRoot() },
                 )
             }
+
+            // Faktakortet som sidopanel på bred skärm. Ovanpå knapparna, så att de dyker fram bakom
+            // panelen när den glider ut i stället för att ligga över den.
+            if (wide) {
+                ObjectSidePanel(selection, barsInsets, sidePanelWidth, onClose = { viewModel.select(null) })
+            }
+
+            // Om Stellidex: ett ark över allt, inne i nattlagret så att det också blir rött.
+            AboutSheet(
+                visible = showAbout,
+                topInset = with(density) { barsInsets.getTop(this).toDp() },
+                onClose = { showAbout = false },
+            )
             }
         }
     }
