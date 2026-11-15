@@ -35,6 +35,17 @@ class StellidexApp : Application() {
     /** Satelliternas banor från CelesTrak, sparade på telefonen. */
     val satellites: SatelliteRepository by lazy { SatelliteRepository(this, applicationScope) }
 
+    /** Fotoläget: vald kamera, brännvidd och bländare. */
+    val camera: com.stellidex.data.CameraSettings by lazy { com.stellidex.data.CameraSettings(this, applicationScope) }
+
+    /** Fotoläget: molnprognos från SMHI. */
+    val clouds: com.stellidex.data.CloudRepository by lazy { com.stellidex.data.CloudRepository(this) }
+
+    /** Messier-katalogen (fotolägets mål). */
+    val messier: List<com.stellidex.astro.DeepSkyObject> by lazy {
+        com.stellidex.astro.DeepSkyCatalog.parse(String(readAsset("messier.tsv"), Charsets.UTF_8))
+    }
+
     /** Namn på himlaobjekt för ett språk ("sv" ger svenska, allt annat engelska). */
     fun loadNames(languageCode: String): Map<String, String> =
         CatalogFormat.readNames(readAsset(if (languageCode == "sv") "names_sv.tsv" else "names_en.tsv"))

@@ -109,7 +109,8 @@ import kotlin.math.roundToInt
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SkyScreen(viewModel: SkyViewModel) {
+/** [onOpenPhoto] får fotoknappens mitt (i fönstret), så att fotoläget kan svälla ut ur den. */
+fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Offset) -> Unit = {}) {
     val density = LocalDensity.current
     val view = LocalView.current
     val haptics = LocalHapticFeedback.current
@@ -193,8 +194,10 @@ fun SkyScreen(viewModel: SkyViewModel) {
         viewModel.orientation.displayRotation = view.display?.rotation ?: 0
     }
 
-    // Sensorer och ritning är bara igång medan appen syns – annars drar de batteri i onödan.
-    LifecycleResumeEffect(glView) {
+    // Sensorer och ritning är bara igång medan appen syns – annars drar de batteri i onödan. Det
+    // gäller också när fotoläget täcker himlen ([paused]); grafikminnet behålls, så den startar direkt.
+    LifecycleResumeEffect(glView, paused) {
+        if (paused) return@LifecycleResumeEffect onPauseOrDispose {}
         view.keepScreenOn = true
         viewModel.orientation.displayRotation = view.display?.rotation ?: 0
         viewModel.orientation.start()
@@ -604,7 +607,7 @@ fun SkyScreen(viewModel: SkyViewModel) {
                             }
                         },
                         active = aiming,
-                        size = 48.dp,
+                        size = SECONDARY_BUTTON,
                     )
                 }
                 AnimatedVisibility(visible = following && headingQuality == HeadingQuality.POOR, enter = fadeIn(), exit = fadeOut()) {
@@ -649,20 +652,34 @@ fun SkyScreen(viewModel: SkyViewModel) {
                 )
             }
 
-            // Nere till vänster: inställningar, en panel som fälls ut snett uppåt ur knappen.
+            // Nere till vänster: inställningar, en panel som fälls ut snett uppåt ur knappen, och
+            // bredvid den fotoläget – en aning mindre, som siktesläget bredvid kompassen.
             AnimatedVisibility(
                 visible = selection == null && !showLayers, // ur vägen när filterpanelen breder ut sig hit
                 enter = fadeIn() + scaleIn(initialScale = 0.8f),
                 exit = fadeOut() + scaleOut(targetScale = 0.8f),
                 modifier = Modifier.align(Alignment.BottomStart).windowInsetsPadding(barsInsets).padding(start = 16.dp, bottom = 16.dp),
             ) {
-                JellyButton(
-                    R.drawable.ic_settings,
-                    stringResource(R.string.action_settings),
-                    onClick = { if (showSettings) showSettings = false else openSettings() },
-                    merged = settingsMerged,
-                    modifier = Modifier.onGloballyPositioned { settingsAnchor = it.boundsInRoot() },
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    JellyButton(
+                        R.drawable.ic_settings,
+                        stringResource(R.string.action_settings),
+                        onClick = { if (showSettings) showSettings = false else openSettings() },
+                        merged = settingsMerged,
+                        modifier = Modifier.onGloballyPositioned { settingsAnchor = it.boundsInRoot() },
+                    )
+                    // Inställningspanelen breder ut sig över den här platsen, så knappen går undan då.
+                    AnimatedVisibility(visible = !showSettings, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+                        var photoCenter by remember { mutableStateOf(Offset.Zero) }
+                        JellyButton(
+                            R.drawable.ic_camera,
+                            stringResource(R.string.action_photo),
+                            onClick = { showSearch = false; showCalibration = false; onOpenPhoto(photoCenter) },
+                            size = SECONDARY_BUTTON,
+                            modifier = Modifier.onGloballyPositioned { photoCenter = it.boundsInRoot().center },
+                        )
+                    }
+                }
             }
 
             // Nere till höger: filter, där tummen når strömbrytarna. Panelen fälls ut snett uppåt.
@@ -782,3 +799,6 @@ private const val SHEET_DAMPING = 2f * 0.5f * 25.5f
 
 /** Hur kraftigt arket ska accelerera (pixlar per sekund²) för att gelén ska sträckas ut fullt. */
 private const val SHEET_ACCEL_FOR_FULL_STRETCH = 90000f
+
+/** Knappar som hör till en större granne (siktesläget vid kompassen, fotoläget vid inställningar). */
+private val SECONDARY_BUTTON = 44.dp

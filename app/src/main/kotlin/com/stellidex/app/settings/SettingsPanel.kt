@@ -103,12 +103,12 @@ fun ColumnScope.SettingsPanelContent(viewModel: SkyViewModel, onDismiss: () -> U
     LocationSection(viewModel, onDone = onDismiss)
     LanguageSection(onDismiss)
     Spacer(Modifier.height(8.dp))
-    AboutRow(onAbout)
+    PageRow(R.drawable.ic_info, stringResource(R.string.settings_about), SkyColors.Muted, onAbout)
 }
 
-/** Sista raden: Om Stellidex (källor, uppgifter, licenser). */
+/** En rad som öppnar en egen sida, som Om Stellidex. */
 @Composable
-private fun AboutRow(onClick: () -> Unit) {
+private fun PageRow(icon: Int, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier
@@ -119,8 +119,8 @@ private fun AboutRow(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = SkyColors.Muted, modifier = Modifier.size(22.dp))
-        Text(stringResource(R.string.settings_about), fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface)
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(label, fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface)
     }
 }
 

@@ -124,6 +124,8 @@ fun BoxScope.AboutSheet(visible: Boolean, topInset: androidx.compose.ui.unit.Dp,
         Source(R.drawable.ic_planet, SkyColors.Wanderer, R.string.about_bodies, R.string.about_bodies_body, "Solar System Scope, CC BY 4.0" to "https://creativecommons.org/licenses/by/4.0/")
         Source(R.drawable.ic_satellite, SkyColors.Satellite, R.string.about_satellites, R.string.about_satellites_body)
         Source(R.drawable.ic_location, SkyColors.Aurora, R.string.about_places, R.string.about_places_body, "GeoNames, CC BY 4.0" to "https://creativecommons.org/licenses/by/4.0/")
+        Source(R.drawable.ic_galaxy, SkyColors.Aurora, R.string.about_messier, R.string.about_messier_body)
+        Source(R.drawable.ic_camera, SkyColors.Aurora, R.string.about_clouds, R.string.about_clouds_body, "SMHI, CC BY 4.0" to "https://creativecommons.org/licenses/by/4.0/")
 
         Section(stringResource(R.string.about_privacy))
         Paragraph(stringResource(R.string.about_privacy_location))

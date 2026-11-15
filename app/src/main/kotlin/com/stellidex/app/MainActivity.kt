@@ -5,26 +5,34 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.mutableStateListOf
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.stellidex.app.ui.SkyShapes
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.ui.NavDisplay
+import com.stellidex.app.photo.PhotoScreen
+import com.stellidex.app.photo.PhotoViewModel
 import com.stellidex.app.sky.SkyScreen
 import com.stellidex.app.sky.SkyViewModel
+import com.stellidex.app.ui.SkyMotion
 import com.stellidex.app.ui.StellidexTheme
-
-/**
- * Appens sidor. Navigation 3: en lista över öppna sidor, den sista är den som syns.
- * Just nu finns bara himlen – inställningar och filter är paneler som fälls ut ur sina knappar.
- * Fotografläget blir en egen sida här.
- */
-private sealed interface Page {
-    data object Sky : Page
-}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,14 +55,47 @@ class MainActivity : ComponentActivity() {
                     key = "sky-$language",
                     factory = viewModelFactory { initializer { SkyViewModel(app, language) } },
                 )
-                val pages = remember { mutableStateListOf<Page>(Page.Sky) }
-                NavDisplay(
-                    backStack = pages,
-                    onBack = { if (pages.size > 1) pages.removeAt(pages.lastIndex) },
-                    entryProvider = entryProvider {
-                        entry<Page.Sky> { SkyScreen(skyViewModel) }
-                    },
-                )
+                // Fotoläget läggs ovanpå himlen i stället för att ersätta den: himlen ligger kvar (bara
+                // pausad), så att den är där direkt när man stänger – utan att byggas upp på nytt.
+                var photoOpen by rememberSaveable { mutableStateOf(false) }
+                var photoFrom by remember { mutableStateOf(Offset.Unspecified) }
+                val progress = remember { Animatable(if (photoOpen) 1f else 0f) }
+                LaunchedEffect(photoOpen) {
+                    // Öppnas med svikt, som panelerna som sväller ut ur sina knappar; stängs utan.
+                    progress.animateTo(if (photoOpen) 1f else 0f, if (photoOpen) SkyMotion.pop() else SkyMotion.popClose())
+                }
+                // Himlen pausas först när fotoläget täcker hela skärmen och har slutat gunga, och startar
+                // igen så fort det stängs.
+                val skyCovered by remember { derivedStateOf { photoOpen && !progress.isRunning && progress.value >= 0.99f } }
+                Box(Modifier.fillMaxSize()) {
+                    SkyScreen(skyViewModel, paused = skyCovered, onOpenPhoto = { from -> photoFrom = from; photoOpen = true })
+                    if (photoOpen || progress.value > 0f) {
+                        val photoViewModel: PhotoViewModel = viewModel(key = "photo-$language", factory = viewModelFactory { initializer { PhotoViewModel(app, language) } })
+                        // Varje gång sidan öppnas börjar den på i natt (men inte när skärmen vrids).
+                        var opened by rememberSaveable { mutableStateOf(false) }
+                        LaunchedEffect(Unit) { if (!opened) { photoViewModel.showTonight(); opened = true } }
+                        BackHandler(enabled = photoOpen) { photoOpen = false }
+                        // Sidan sväller ut ur fotoknappen som gelé: lite mer på höjden än på bredden, så
+                        // att den gungar till när fjädern går förbi och tillbaka.
+                        Box(
+                            Modifier.fillMaxSize().graphicsLayer {
+                                val p = progress.value
+                                alpha = (p * 1.6f).coerceIn(0f, 1f)
+                                scaleX = 0.86f + 0.14f * p
+                                scaleY = 0.80f + 0.20f * p
+                                transformOrigin = if (photoFrom.isSpecified && size.width > 0f) {
+                                    TransformOrigin(photoFrom.x / size.width, photoFrom.y / size.height)
+                                } else {
+                                    TransformOrigin(0.15f, 0.95f)
+                                }
+                                shape = RoundedCornerShape(SkyShapes.Panel * (1f - p).coerceIn(0f, 1f))
+                                clip = p < 1f
+                            },
+                        ) {
+                            PhotoScreen(photoViewModel, onClose = { photoOpen = false })
+                        }
+                    }
+                }
             }
         }
     }

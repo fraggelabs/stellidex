@@ -154,17 +154,24 @@ class SkyRenderer(
     }
 
     /**
-     * Kameran för skärmuppdateringen närmast [frameTimeNanos]. Textlagret ritar ibland så sent att
-     * nästa uppdaterings kamera redan är uträknad; med sin egen bildrutas tid får det samma kamera
-     * som himlen ritade för den uppdateringen.
+     * Kameran som himlen visar vid skärmuppdateringen [frameTimeNanos], så att namnen ritas med
+     * samma kamera som stjärnorna under dem.
+     *
+     * - Textlagret kan hinna före himlens tråd till samma uppdatering. Då räknas kameran ut här, så att
+     *   namnen inte ritas med förra uppdateringens kamera (det syntes som att namnen hackade när himlen
+     *   följde telefonen, men inte när man styrde med fingret). Himlens tråd får sedan samma kamera.
+     * - Textlagret kan också ligga efter, så att nästa uppdaterings kamera redan är uträknad. Då tas
+     *   den senaste kameran som inte är nyare än [frameTimeNanos] – den som himlen visade då, även om
+     *   himlens tråd skulle ha hoppat över just den uppdateringen.
      */
     fun cameraAt(frameTimeNanos: Long): FrameCamera? = synchronized(lock) {
+        if (frameTimeNanos > latestTime) requestFrame(frameTimeNanos)
         var best: FrameCamera? = null
-        var bestDistance = Long.MAX_VALUE
+        var bestTime = Long.MIN_VALUE
         for (i in 0 until HISTORY) {
             val c = history[i] ?: continue
-            val distance = kotlin.math.abs(historyTimes[i] - frameTimeNanos)
-            if (distance < bestDistance) { best = c; bestDistance = distance }
+            val t = historyTimes[i]
+            if (t <= frameTimeNanos + SAME_FRAME_NANOS && t > bestTime) { best = c; bestTime = t }
         }
         best ?: frameCamera
     }
@@ -564,6 +571,10 @@ class SkyRenderer(
     companion object {
         /** Så många skärmuppdateringar bakåt som kamerorna sparas. */
         private const val HISTORY = 8
+
+        /** Marginal när två bildrutors tider jämförs: samma skärmuppdatering kan skilja några mikrosekunder. */
+        private const val SAME_FRAME_NANOS = 1_000_000L
+
         /** Ljussvagaste stjärnor som någonsin visas (ungefär gränsen för blotta ögat). */
         const val MAX_LIMIT_MAG = 6.5f // katalogens gräns
         /**

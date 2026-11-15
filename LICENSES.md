@@ -21,6 +21,8 @@ gång en ny datakälla eller ett nytt bibliotek läggs till.
 | Stjärntyper (spektralklass) | ESA Hipparcos, via VizieR, kolumnen SpType | Som Hipparcos ovan | – | Som Hipparcos ovan |
 | Fakta om sol, måne och planeter | NASA Planetary Fact Sheet | Amerikansk myndighetsdata (fakta) | Ange NASA som källa | Värden från allmänt kända uppgifter; kontrollera mot faktabladet före lansering |
 | Satellitbanor (ISS, Starlink) | CelesTrak (celestrak.org), GP-data i CSV (OMM-fälten), `gp.php?CATNR=25544` och `gp.php?GROUP=starlink` | Ingen licens- eller villkorssida finns, bara en *Usage Policy* om hur ofta man får hämta. Datan beskrivs som fritt tillgänglig för alla. Kommersiellt bruk varken tillåts eller förbjuds uttryckligen, och källhänvisning krävs inte. Regler: hämta bara när datan behövs, högst en gång per uppdatering (varannan timme). Sedan 2026-03-26 ger en upprepad hämtning HTTP 403. Fler än 50 svar med 301/403/404 från en IP på 2 h ger spärr i brandväggen. Sluta vid svar som inte är 200. | Appen hämtar bara när lagret visas och filen är äldre än 12 h (ISS) eller 8 h (Starlink), och väntar 1 h efter ett fel. Källan anges ändå på Om-skärmen. Risk: många telefoner bakom samma operatörs-IP. Om det blir problem: en liten cacheserver så att telefonerna delar en hämtning. Fråga gärna webmastern skriftligt om bruk i en betalapp. | Läst i original 2026-11-13 (celestrak.org/usage-policy.php, celestrak.org/NORAD/documentation/gp-data-formats.php) |
+| Messier-katalogen (fotolägets mål: läge, typ, ljusstyrka, storlek) | NASA HEASARC, tabellen `messier` (W3Browse), byggd till `app/src/main/assets/messier.tsv` (107 objekt; M40 och M73 utelämnade, M102 saknas i tabellen) | Amerikanskt myndighetsverk (HEASARC anger usa.gov/government-works), fritt | Ange NASA HEASARC på Om-skärmen | Hämtad 2026-11-15. Svenska och engelska namn för kända objekt är egna (`names_*.tsv`, nycklar `dso:mNN`) |
+| Molnprognos (Norden) | SMHI öppna data, `snow1g/version/1`, punktprognos per timme: `cloud_area_fraction` och låga/mellanhöga/höga moln i åttondelar (oktas) | CC BY 4.0 | Ange SMHI som källa: "enligt SMHI" vid prognosen och på Om-skärmen | Provat mot API:et 2026-11-15. Det gamla API:et (pmp3g) stängdes 2026-03-31. Utanför Norden svarar API:et med fel; appen säger då att prognos saknas |
 | Satellitberäkningar (SGP4) | Egen Kotlin-port av Vallados referenskod ("Revisiting Spacetrack Report #3", 2006) | Referenskoden är fri att använda | Ange Vallado m.fl. på Om-skärmen | Verifierad mot de officiella testfallen (Sgp4Test) |
 | Google Play services (plats/riktning), Play Billing | Google | Googles villkor för Play-SDK:er | Deklareras i Play Data safety | Läses i etapp 2–3 |
 
@@ -28,7 +30,6 @@ gång en ny datakälla eller ett nytt bibliotek läggs till.
 
 | Vad | Källa | Vad vi vet hittills | Etapp |
 |---|---|---|---|
-| Molnprognos, Sverige | SMHI öppna data, `snow1g/version/1` | CC BY 4.0, källhänvisning krävs | 3 |
 | Molnprognos, övriga världen | MET Norway, Locationforecast 2.0 | CC BY 4.0, kommersiellt bruk tillåtet. Kräver egen User-Agent med appnamn + kontaktadress. | 3 |
 | Norrsken (Kp-index) | NOAA Space Weather Prediction Center | Amerikansk myndighetsdata (i regel public domain) | 3 |
 | Vintergatsbild | NASA Scientific Visualization Studio, Deep Star Maps | NASA-material (i regel public domain), källhänvisning önskas | 3 |
@@ -36,7 +37,7 @@ gång en ny datakälla eller ett nytt bibliotek läggs till.
 
 ## Underlag för integritetspolicyn
 
-- **Internet** används bara för satellitbanorna från CelesTrak (sedan etapp 2). Förfrågan innehåller ingen plats och inget id – bara appens namn (User-Agent) och, som alla anslutningar, telefonens IP-adress. Allt annat fungerar utan nät.
+- **Internet** används för satellitbanorna från CelesTrak (sedan etapp 2) och för molnprognosen från SMHI i fotoläget (etapp 3). Förfrågan till CelesTrak innehåller ingen plats och inget id. Förfrågan till SMHI innehåller platsen avrundad till två decimaler (ungefär en kilometer), men inget id. Båda innehåller appens namn (User-Agent) och, som alla anslutningar, telefonens IP-adress. Molnen hämtas bara när fotoläget öppnas och sparas en timme. Allt annat fungerar utan nät.
 - **Plats**: ungefärlig plats (`ACCESS_COARSE_LOCATION`), används bara i telefonen för att räkna ut himlen. Skickas ingenstans. Utan behörighet gissas platsen från tidszonen, offline.
 - Inget konto, ingen analys, inga annonser.
 
