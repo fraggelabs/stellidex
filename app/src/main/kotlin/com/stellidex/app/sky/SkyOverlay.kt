@@ -72,6 +72,8 @@ fun SkyOverlay(
     guideInsets: GuideInsets,
     /** Siktesläget: ringen mitt i bild som visar det man pekar på. */
     aiming: Boolean = false,
+    /** Tiden himlen visar (tidsreglaget), för satelliternas läge. */
+    skyNow: () -> Long = { System.currentTimeMillis() },
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
@@ -132,7 +134,7 @@ fun SkyOverlay(
         // Kameran för just den här skärmuppdateringen (inte "den senaste"), så att namnen följer himlen.
         val camera = renderer.cameraAt(frameTick) ?: return@Canvas
         val point = FloatArray(2)
-        val nowMillis = System.currentTimeMillis()
+        val nowMillis = skyNow()
         val satDirection = FloatArray(3)
         val aheadDirection = FloatArray(3)
         val ahead = FloatArray(2)

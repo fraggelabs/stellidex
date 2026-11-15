@@ -104,4 +104,5 @@
     <string name="fact_catalog">Katalognummer</string>
     <string name="fact_size">Storlek på himlen</string>
     <string name="value_arcmin">%1$s′ (fullmånen är 31′)</string>
+    <string name="layer_milky_way">Vintergatan</string>
 </resources>

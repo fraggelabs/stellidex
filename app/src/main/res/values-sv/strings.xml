@@ -237,4 +237,16 @@
     <string name="photo_target_distance">Avstånd: %1$s.</string>
     <string name="photo_distance_ly">%1$s ljusår</string>
     <string name="photo_distance_mly">%1$s miljoner ljusår</string>
+    <string name="about_milky_way">Vintergatan</string>
+    <string name="about_milky_way_body">Bilden kommer från NASA Goddard Space Flight Center Scientific Visualization Studio (Deep Star Maps 2020) och bygger på data från ESA:s Gaia.</string>
+    <string name="action_time">Välj tid</string>
+    <string name="time_now">Nu</string>
+    <string name="time_today">I dag</string>
+    <string name="time_tomorrow">I morgon</string>
+    <string name="time_yesterday">I går</string>
+    <string name="time_prev_day">En dag bakåt</string>
+    <string name="time_next_day">En dag framåt</string>
+    <string name="time_back_to_now">Nu</string>
+    <string name="time_showing">I dag kl. %1$s</string>
+    <string name="time_showing_day">%1$s kl. %2$s</string>
 </resources>

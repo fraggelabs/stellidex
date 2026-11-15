@@ -35,6 +35,8 @@ class SkyRenderer(
     private val camera: CameraController,
     /** Pixlar per dp – skärmens täthet. Gör att stjärnor blir lika stora på alla skärmar. */
     private val density: Float,
+    /** Vintergatans bild (plate carrée i himmelskoordinater); läses när grafiken startar. */
+    private val milkyWayImage: (() -> android.graphics.Bitmap?)? = null,
 ) : GLSurfaceView.Renderer {
 
     /** Sätts av appen ungefär en gång per sekund. */
@@ -57,6 +59,12 @@ class SkyRenderer(
 
     @Volatile
     var showGalaxy: Boolean = true
+
+    /** Vintergatans band på himlen. */
+    @Volatile
+    var showMilkyWay: Boolean = true
+
+    private var milkyWayTexture = 0
 
     /** Index för stjärnbilden mitt i bild (tonas upp), eller −1. */
     @Volatile
@@ -125,6 +133,7 @@ class SkyRenderer(
         uploadHemisphere(upper = true).let { (vao, count) -> skyVao = vao; skyVertexCount = count }
         uploadTreeline().let { (vao, count) -> treeVao = vao; treeVertexCount = count }
         emptyVao = IntArray(1).also { GLES30.glGenVertexArrays(1, it, 0) }[0]
+        milkyWayTexture = uploadMilkyWay()
 
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -363,8 +372,37 @@ class SkyRenderer(
             uniform(domeProgram, "uHorizon"),
             lerp(HORIZON[0], 0.09f, night), lerp(HORIZON[1], 0f, night), lerp(HORIZON[2], 0f, night),
         )
+        // Vintergatan i samma ritning: kupolens lokala riktning vrids tillbaka till himmelskoordinater.
+        val scene = scene
+        val strength = if (showMilkyWay && milkyWayTexture != 0 && scene != null) MILKY_WAY_STRENGTH else 0f
+        GLES30.glUniform1f(uniform(domeProgram, "uMilkyWayStrength"), strength)
+        GLES30.glUniform1f(uniform(domeProgram, "uNight"), night)
+        if (strength > 0f && scene != null) {
+            val m = scene.equatorialToLocal
+            // Transponatet av en rotation är dess invers: lokalt → himmelskoordinater.
+            val localToEq = floatArrayOf(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8])
+            setMatrix(domeProgram, "uLocalToEq", localToEq)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, milkyWayTexture)
+            GLES30.glUniform1i(uniform(domeProgram, "uMilkyWay"), 0)
+        }
         GLES30.glBindVertexArray(skyVao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, skyVertexCount)
+    }
+
+    /** Laddar upp Vintergatans bild en gång. Saknas den ritas himlen utan. */
+    private fun uploadMilkyWay(): Int {
+        val bitmap = runCatching { milkyWayImage?.invoke() }.getOrNull() ?: return 0
+        val id = IntArray(1).also { GLES30.glGenTextures(1, it, 0) }[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, id)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        // Runt i rektascension, men inte förbi polerna.
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        android.opengl.GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        bitmap.recycle()
+        return id
     }
 
     private fun drawGround(halfX: Float, halfY: Float, night: Float) {
@@ -444,8 +482,9 @@ class SkyRenderer(
 
     /** En halv sfär uppdelad i trianglar: övre halvan är himlen, undre halvan är marken. */
     private fun uploadHemisphere(upper: Boolean): Pair<Int, Int> {
-        val rings = 9
-        val segments = 64
+        // Tätt nät: Vintergatans bild läses per bildpunkt men riktningen interpoleras mellan hörnen.
+        val rings = 18
+        val segments = 128
         val sign = if (upper) 1.0 else -1.0
         val points = ArrayList<Float>()
         for (ring in 0 until rings) {
@@ -604,6 +643,9 @@ class SkyRenderer(
         private val ZENITH = floatArrayOf(0.047f, 0.047f, 0.141f) // #0C0C24, skymningsviolett
         private val HORIZON = floatArrayOf(0.184f, 0.176f, 0.400f) // #2F2D66
         private const val MAX_POINT_SIZE = 512f
+        /** Hur starkt Vintergatan lyser: ett svagt band, som en mörk natt på landet. */
+        private const val MILKY_WAY_STRENGTH = 0.32f
+
         private val GALAXY_TILT_COS = cos(Math.toRadians(35.0)).toFloat()
         private val GALAXY_TILT_SIN = sin(Math.toRadians(35.0)).toFloat()
 

@@ -121,6 +121,8 @@ fun BoxScope.JellyPopout(
     direction: PopoutDirection,
     onDismiss: () -> Unit,
     width: Dp = 360.dp,
+    /** Panelen får bli bred: ända ut till skärmkantens marginal, oavsett var knappen sitter. */
+    wide: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -157,7 +159,7 @@ fun BoxScope.JellyPopout(
             alignRight -> anchor.center.x
             else -> anchor.center.x
         }
-        val edgeMargin = if (alignRight) screenWidth - nearEdge else nearEdge
+        val edgeMargin = if (wide) WIDE_MARGIN.toPx() else if (alignRight) screenWidth - nearEdge else nearEdge
         val widthPx = width.toPx().coerceAtMost(screenWidth - 2f * edgeMargin).coerceAtLeast(1f)
         val widthDp = widthPx.toDp()
         val heightPx = contentSize.height.toFloat().coerceAtLeast(1f)
@@ -171,7 +173,11 @@ fun BoxScope.JellyPopout(
             PopoutDirection.BELOW -> screenHeight - safeBottom - edgeAir - (anchor.bottom - overlap)
             PopoutDirection.UNDER_PILL -> screenHeight - safeBottom - edgeAir - (anchor.bottom + gap)
         }.coerceAtLeast(120.dp.toPx())
-        val left = if (alignRight && direction != PopoutDirection.UNDER_PILL) nearEdge - widthPx else nearEdge
+        val left = when {
+            wide -> (screenWidth - widthPx) / 2f
+            alignRight && direction != PopoutDirection.UNDER_PILL -> nearEdge - widthPx
+            else -> nearEdge
+        }
         // Panelens slutliga läge.
         val target = when (direction) {
             PopoutDirection.BELOW -> Rect(left, anchor.bottom - overlap, left + widthPx, anchor.bottom - overlap + heightPx)
@@ -209,9 +215,13 @@ fun BoxScope.JellyPopout(
             shader.setFloatUniform("pC", center.x, center.y)
             shader.setFloatUniform("pH", halfW.coerceAtLeast(1f), halfH.coerceAtLeast(1f))
             shader.setFloatUniform("pR", panelRadius)
+            shader.setFloatUniform("cornerSide", 0f)
+            shader.setFloatUniform("cornerR", panelRadius)
             // Rundningens radie i hörnen mellan knapp och panel: en stor, mjuk båge när panelen är
             // ute. Den växer med öppningen, så att knappen inte sväller medan panelen är liten.
-            shader.setFloatUniform("k", (6.dp.toPx() + 50.dp.toPx() * reach).coerceAtLeast(1f))
+            // Rundningen mellan knapp och panel, lika runt hela knappen. Den breda tidspanelen har en tätare
+            // båge, så att kurvan ner mot hörnet bredvid knappen blir skarpare.
+            shader.setFloatUniform("k", (6.dp.toPx() + (if (wide) 30.dp else 50.dp).toPx() * reach).coerceAtLeast(1f))
             shader.setFloatUniform("dp", density.density)
             val top = minOf(anchor.top, center.y - halfH)
             val bottom = maxOf(anchor.bottom, center.y + halfH)
@@ -350,6 +360,9 @@ uniform float aR;
 uniform float2 pC;
 uniform float2 pH;
 uniform float pR;
+// Det övre hörnet på knappens sida kan ha en egen, större rundning (bred panel): -1 vänster, 1 höger, 0 ingen.
+uniform float cornerSide;
+uniform float cornerR;
 uniform float k;
 uniform float dp;
 uniform float2 yRange;
@@ -370,8 +383,14 @@ float roundUnion(float a, float b, float r) {
     return max(r, min(a, b)) - length(u);
 }
 
+// Panelen: som sdBox, men det övre hörnet på knappens sida får rundningen cornerR.
+float sdPanel(float2 p) {
+    float r = (p.y < 0.0 && p.x * cornerSide > 0.0) ? cornerR : pR;
+    return sdBox(p, pH, r);
+}
+
 float sd(float2 p) {
-    return roundUnion(sdBox(p - aC, aH, aR), sdBox(p - pC, pH, pR), k);
+    return roundUnion(sdBox(p - aC, aH, aR), sdPanel(p - pC), k);
 }
 
 half4 main(float2 p) {
@@ -412,3 +431,6 @@ half4 main(float2 p) {
     return color;
 }
 """
+
+/** Luft mot skärmkanten för en bred panel. */
+private val WIDE_MARGIN = 12.dp

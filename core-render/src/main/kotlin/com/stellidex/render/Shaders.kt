@@ -150,11 +150,13 @@ uniform mat3 uToEye;
 uniform vec2 uHalf;
 out float vBehind;
 out float vUp;
+out vec3 vDir;
 $PROJECT
 void main() {
     vec3 e = uToEye * aDir;
     vBehind = e.z;
     vUp = aDir.z;
+    vDir = aDir;
     gl_Position = project(e, uHalf);
 }"""
 
@@ -162,13 +164,33 @@ void main() {
 precision mediump float;
 uniform vec3 uZenith;
 uniform vec3 uHorizon;
+// Vintergatan: en bild i himmelskoordinater (plate carrée, 0h i mitten, RA ökar åt vänster).
+uniform sampler2D uMilkyWay;
+uniform mat3 uLocalToEq;
+uniform float uMilkyWayStrength;
+uniform float uNight;
 in float vBehind;
 in float vUp;
+in vec3 vDir;
 out vec4 outColor;
+const float PI = 3.14159265;
 void main() {
     if (vBehind > 0.5) discard;
     // Det mesta av toningen sker de första 30° över horisonten.
     float t = pow(clamp(vUp, 0.0, 1.0), 0.55);
-    outColor = vec4(mix(uHorizon, uZenith, t), 1.0);
+    vec3 color = mix(uHorizon, uZenith, t);
+    if (uMilkyWayStrength > 0.0) {
+        vec3 eq = normalize(uLocalToEq * vDir);
+        float ra = atan(eq.y, eq.x);
+        float dec = asin(clamp(eq.z, -1.0, 1.0));
+        vec2 uv = vec2(fract(0.5 - ra / (2.0 * PI)), 0.5 - dec / PI);
+        vec3 mw = texture(uMilkyWay, uv).rgb;
+        // Bildens egna färger; röd i nattläget.
+        float l = dot(mw, vec3(0.299, 0.587, 0.114));
+        mw = mix(mw, vec3(l * 0.7, 0.0, 0.0), uNight);
+        // Svagare ner mot horisonten, som i verkligheten (tjockare luft, ljusare himmel där).
+        color += mw * uMilkyWayStrength * smoothstep(0.0, 0.35, vUp);
+    }
+    outColor = vec4(color, 1.0);
 }"""
 }

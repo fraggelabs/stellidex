@@ -103,4 +103,5 @@
     <string name="fact_catalog">Catalogue number</string>
     <string name="fact_size">Size in the sky</string>
     <string name="value_arcmin">%1$s′ (the full moon is 31′)</string>
+    <string name="layer_milky_way">Milky Way</string>
 </resources>

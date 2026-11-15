@@ -117,7 +117,10 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     val scope = rememberCoroutineScope()
 
     val renderer = remember {
-        SkyRenderer(viewModel.stars, viewModel.constellations, viewModel.isNamedStar, viewModel.camera, density.density)
+        SkyRenderer(viewModel.stars, viewModel.constellations, viewModel.isNamedStar, viewModel.camera, density.density) {
+            // Vintergatans bild (NASA SVS Deep Star Maps 2020), läses på grafiktråden när himlen startar.
+            view.context.applicationContext.assets.open("textures/milkyway.jpg").use { android.graphics.BitmapFactory.decodeStream(it) }
+        }
     }
     var glView by remember { mutableStateOf<SkyGlView?>(null) }
     val touching = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
@@ -186,6 +189,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
         renderer.showStars = layers.stars
         renderer.showSolarSystem = layers.solarSystem
         renderer.showGalaxy = layers.galaxy
+        renderer.showMilkyWay = layers.milkyWay
     }
 
     // Skärmens rotation behövs för att tolka sensorerna rätt (se DeviceOrientationSource).
@@ -233,13 +237,17 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showTime by rememberSaveable { mutableStateOf(false) }
+    val fixedTime by viewModel.fixedTime.collectAsStateWithLifecycle()
     // Bara en panel i taget.
-    val openSettings = { showLayers = false; showCalibration = false; showSearch = false; showSettings = true }
+    val openSettings = { showLayers = false; showCalibration = false; showSearch = false; showTime = false; showSettings = true }
+    val openTime = { showLayers = false; showCalibration = false; showSearch = false; showSettings = false; showTime = true }
     // Var knapparna sitter på skärmen, så att panelerna kan växa ut ur dem.
     var layersAnchor by remember { mutableStateOf<Rect?>(null) }
     var calibrationAnchor by remember { mutableStateOf<Rect?>(null) }
     var settingsAnchor by remember { mutableStateOf<Rect?>(null) }
     var searchAnchor by remember { mutableStateOf<Rect?>(null) }
+    var timeAnchor by remember { mutableStateOf<Rect?>(null) }
     // Sökknappen sitter uppe till höger och panelen fälls ut nedåt, så tangentbordet kommer aldrig
     // i vägen. Knapparna följer bara systemfälten, inte tangentbordet, så inget flyttar sig.
     val keyboard = LocalSoftwareKeyboardController.current
@@ -248,11 +256,13 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     val calibrationPopout = rememberPopoutState(showCalibration)
     val settingsPopout = rememberPopoutState(showSettings)
     val searchPopout = rememberPopoutState(showSearch)
+    val timePopout = rememberPopoutState(showTime)
+    val timeMerged by remember { derivedStateOf { timePopout.mergeAmount } }
     val layersMerged by remember { derivedStateOf { layersPopout.mergeAmount } }
     val calibrationMerged by remember { derivedStateOf { calibrationPopout.mergeAmount } }
     val settingsMerged by remember { derivedStateOf { settingsPopout.mergeAmount } }
     val searchMerged by remember { derivedStateOf { searchPopout.mergeAmount } }
-    LaunchedEffect(selection) { if (selection != null) { showSettings = false; showSearch = false } }
+    LaunchedEffect(selection) { if (selection != null) { showSettings = false; showSearch = false; showTime = false } }
 
     val placedLabels = remember { ArrayList<PlacedLabel>() }
     val compassShort = stringArrayResource(R.array.compass_short).toList()
@@ -434,6 +444,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 andromedaLabel = viewModel.andromedaLabel,
                 deepSkyLabels = viewModel.deepSkyLabels,
                 deepSkyTypes = viewModel.deepSkyTypes,
+                skyNow = viewModel::skyNow,
                 satellites = satellites,
                 compassShort = compassShort,
                 selection = selection,
@@ -539,6 +550,18 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 SettingsPanelContent(viewModel, onDismiss = { showSettings = false }, onAbout = { showSettings = false; showAbout = true })
             }
             JellyPopout(
+                visible = showTime,
+                state = timePopout,
+                anchor = timeAnchor,
+                anchorRadius = 22.dp,
+                direction = PopoutDirection.BELOW,
+                onDismiss = { showTime = false },
+                width = 480.dp,
+                wide = true,
+            ) {
+                TimePanelContent(fixedTime, location.geo, onChange = viewModel::setSkyTime)
+            }
+            JellyPopout(
                 visible = showSearch,
                 state = searchPopout,
                 anchor = searchAnchor,
@@ -551,7 +574,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 // ISS går att söka fram när den visas (den flyttar sig, men namnet räcker här).
                 val iss = satellites.firstOrNull { it.isIss }
                 val targets = remember(bodyLabels, iss != null) {
-                    listOfNotNull(iss?.let { SearchTarget(it.labelAt(System.currentTimeMillis()), SkyColors.Satellite) }) +
+                    listOfNotNull(iss?.let { SearchTarget(it.labelAt(viewModel.skyNow()), SkyColors.Satellite) }) +
                     bodyLabels.map { SearchTarget(it, SkyColors.Wanderer) } +
                         viewModel.starLabels.map { SearchTarget(it, SkyColors.Star) } +
                         viewModel.constellationLabels.map { SearchTarget(it, SkyColors.Constellation) } +
@@ -576,7 +599,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
             // Uppe till vänster: kompassen, som också börjar följa telefonen när man trycker på den.
             // Den tonas bort medan sökpanelen är öppen, eftersom panelen breder ut sig dit.
             AnimatedVisibility(
-                visible = !showSearch,
+                visible = !showSearch && !showTime,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.TopStart),
@@ -622,6 +645,17 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                         modifier = Modifier.onGloballyPositioned { calibrationAnchor = it.boundsInRoot() },
                     )
                 }
+                // Himlen visar en annan tid än nu: säg det, och ett tryck öppnar tidspanelen.
+                AnimatedVisibility(visible = fixedTime != null && !showTime, enter = fadeIn(), exit = fadeOut()) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val shownTime = fixedTime ?: 0L
+                    val zone = java.time.ZoneId.systemDefault()
+                    val sameDay = java.time.Instant.ofEpochMilli(shownTime).atZone(zone).toLocalDate() == java.time.LocalDate.now(zone)
+                    val clock = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(shownTime))
+                    val text = if (sameDay) stringResource(R.string.time_showing, clock)
+                    else stringResource(R.string.time_showing_day, java.time.Instant.ofEpochMilli(shownTime).atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("EEE d/M", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])).trimEnd('.'), clock)
+                    StatusPill(text, R.drawable.ic_clock, onClick = { if (!showTime) openTime() })
+                }
                 AnimatedVisibility(visible = location.isApproximate, enter = fadeIn(), exit = fadeOut()) {
                     StatusPill(stringResource(R.string.chip_default_location, location.placeName ?: ""), R.drawable.ic_location, onClick = openSettings)
                 }
@@ -640,19 +674,41 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                     .windowInsetsPadding(barsInsets)
                     .padding(end = 16.dp, top = 6.dp),
             ) {
-                JellyButton(
-                    R.drawable.ic_search,
-                    stringResource(R.string.action_search),
-                    onClick = {
-                        if (showSearch) {
-                            keyboard?.hide(); showSearch = false
-                        } else {
-                            showLayers = false; showCalibration = false; showSettings = false; showSearch = true
-                        }
-                    },
-                    merged = searchMerged,
-                    modifier = Modifier.onGloballyPositioned { searchAnchor = it.boundsInRoot() },
-                )
+                // Tiden bredvid sökningen, en aning mindre (som siktet vid kompassen). Den lyser mint
+                // när himlen visar en annan tid än nu.
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedVisibility(visible = !showSearch, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
+                        JellyButton(
+                            R.drawable.ic_clock,
+                            stringResource(R.string.action_time),
+                            onClick = { if (showTime) showTime = false else openTime() },
+                            // Mint betyder här att himlen visar en annan tid än nu – inte att panelen är öppen.
+                            active = fixedTime != null,
+                            merged = timeMerged,
+                            highlightWhenOpen = false,
+                            size = SECONDARY_BUTTON,
+                            modifier = Modifier.onGloballyPositioned { timeAnchor = it.boundsInRoot() },
+                        )
+                    }
+                    // Medan tidspanelen är öppen ligger den under sökknappen: knappen tonas bort men behåller
+                    // sin plats, så att klockknappen inte flyttar sig. Ett tryck där stänger tidspanelen.
+                    val searchAlpha by androidx.compose.animation.core.animateFloatAsState(if (showTime) 0f else 1f, label = "sök")
+                    JellyButton(
+                        R.drawable.ic_search,
+                        stringResource(R.string.action_search),
+                        onClick = {
+                            if (showTime) {
+                                showTime = false
+                            } else if (showSearch) {
+                                keyboard?.hide(); showSearch = false
+                            } else {
+                                showLayers = false; showCalibration = false; showSettings = false; showTime = false; showSearch = true
+                            }
+                        },
+                        merged = searchMerged,
+                        modifier = Modifier.graphicsLayer { alpha = searchAlpha }.onGloballyPositioned { searchAnchor = it.boundsInRoot() },
+                    )
+                }
             }
 
             // Nere till vänster: inställningar, en panel som fälls ut snett uppåt ur knappen, och
@@ -759,7 +815,7 @@ private fun findNearest(
     }
     // Satelliter: ISS först, sedan den närmaste Starlink.
     if (satellites.isNotEmpty()) {
-        val now = System.currentTimeMillis()
+        val now = viewModel.skyNow()
         val nearest = satellites
             .map { it to distanceDp(it.labelAt(now), at, camera, density) }
             .filter { it.second < BODY_TOUCH_RADIUS_DP }

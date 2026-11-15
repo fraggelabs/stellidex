@@ -74,6 +74,19 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
     val nightMode: StateFlow<Boolean> = app.layers.nightMode
 
+    private val _fixedTime = MutableStateFlow<Long?>(null)
+
+    /** Tiden himlen visar, eller null när den följer klockan (tidsreglaget). */
+    val fixedTime: StateFlow<Long?> = _fixedTime
+
+    /** Tiden himlen ska räknas för: den valda, eller just nu. */
+    fun skyNow(): Long = _fixedTime.value ?: System.currentTimeMillis()
+
+    /** Visa himlen vid [millis], eller just nu (null). */
+    fun setSkyTime(millis: Long?) {
+        _fixedTime.value = millis
+    }
+
     private val _satellites = MutableStateFlow<List<SatelliteMark>>(emptyList())
 
     /** Satelliterna som visas på himlen just nu (ISS alltid när den är påslagen, Starlink när de syns). */
@@ -169,6 +182,14 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                 delay(1000)
             }
         }
+        // Ny tid i tidsreglaget → räkna om direkt (den senaste vinner när man drar snabbt).
+        viewModelScope.launch(Dispatchers.Default) {
+            _fixedTime.collectLatest {
+                tick()
+                runCatching { satelliteTick() }
+                selected?.let { select(it) } // upp- och nedgång räknas från den valda tiden
+            }
+        }
         // Ny plats → räkna om direkt, och uppdatera missvisningen för kompassen.
         viewModelScope.launch(Dispatchers.Default) {
             location.collectLatest { where ->
@@ -182,7 +203,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
     }
 
     private fun tick() {
-        val now = System.currentTimeMillis()
+        val now = skyNow()
         val where = location.value.geo
         val newFrame = SkyCalculator.skyFrame(now, where)
         val newBodies = SkyCalculator.solarSystem(now, where)
@@ -249,7 +270,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
             if (selected is SkyObject.Satellite) _selection.value = null
             return
         }
-        val now = System.currentTimeMillis()
+        val now = skyNow()
         val moment = SatelliteSky.moment(now, location.value.geo)
         val dark = moment.sunAltitudeDeg < SatelliteSky.DARK_ENOUGH_SUN_ALTITUDE_DEG
         val marks = ArrayList<SatelliteMark>()
@@ -294,7 +315,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
         // Upp- och nedgång tar några millisekunder att räkna ut – gör det i bakgrunden.
         riseSetJob = viewModelScope.launch(Dispatchers.Default) {
-            val now = System.currentTimeMillis()
+            val now = skyNow()
             val where = location.value.geo
             val fullMoon = if (obj == SkyObject.Body(SolarBody.MOON)) SkyCalculator.nextMoonPhase(180.0, now) else null
             val result = when (obj) {

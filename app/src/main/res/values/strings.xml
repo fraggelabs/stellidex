@@ -240,4 +240,16 @@
     <string name="photo_target_distance">Distance: %1$s.</string>
     <string name="photo_distance_ly">%1$s light-years</string>
     <string name="photo_distance_mly">%1$s million light-years</string>
+    <string name="about_milky_way">Milky Way</string>
+    <string name="about_milky_way_body">The image is from NASA Goddard Space Flight Center Scientific Visualization Studio (Deep Star Maps 2020), based on data from ESA Gaia.</string>
+    <string name="action_time">Choose time</string>
+    <string name="time_now">Now</string>
+    <string name="time_today">Today</string>
+    <string name="time_tomorrow">Tomorrow</string>
+    <string name="time_yesterday">Yesterday</string>
+    <string name="time_prev_day">One day back</string>
+    <string name="time_next_day">One day ahead</string>
+    <string name="time_back_to_now">Now</string>
+    <string name="time_showing">Today at %1$s</string>
+    <string name="time_showing_day">%1$s at %2$s</string>
 </resources>

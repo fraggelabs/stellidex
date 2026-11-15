@@ -41,7 +41,10 @@ fun ColumnScope.LayersPanelContent(layers: Layers, onChange: ((Layers) -> Layers
     JellyToggleRow(R.drawable.ic_planet, stringResource(R.string.layer_solar_system), layers.solarSystem) {
         onChange { it.copy(solarSystem = !it.solarSystem) }
     }
-    JellyToggleRow(R.drawable.ic_galaxy, stringResource(R.string.layer_galaxy), layers.galaxy) {
+    JellyToggleRow(R.drawable.ic_galaxy, stringResource(R.string.layer_milky_way), layers.milkyWay) {
+        onChange { it.copy(milkyWay = !it.milkyWay) }
+    }
+    JellyToggleRow(R.drawable.ic_nebula, stringResource(R.string.layer_galaxy), layers.galaxy) {
         onChange { it.copy(galaxy = !it.galaxy) }
     }
     JellyToggleRow(R.drawable.ic_satellite, stringResource(R.string.layer_iss), layers.iss) {

@@ -231,7 +231,7 @@ private fun DrawScope.labelIn(measurer: TextMeasurer, word: String, style: TextS
  * Himlens ton efter solens höjd: ljus ovanför horisonten, mörknande genom skymningen och helt mörk
  * när solen är 18° under horisonten. Mjukt hela vägen, utan steg.
  */
-private fun twilightColor(sunAltitudeDeg: Double): Color {
+internal fun twilightColor(sunAltitudeDeg: Double): Color {
     val depth = -0.833 - sunAltitudeDeg
     return if (depth <= 11.2) {
         lerp(DAY, DUSK_END, (depth / 11.2).coerceIn(0.0, 1.0).toFloat())

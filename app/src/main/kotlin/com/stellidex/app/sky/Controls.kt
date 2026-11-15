@@ -61,9 +61,11 @@ fun JellyButton(
     active: Boolean = false,
     merged: Float = 0f,
     size: Dp = 52.dp,
+    /** Ikonen lyser mint medan panelen är öppen. Av för knappar där mint betyder ett läge (tiden). */
+    highlightWhenOpen: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val tint by animateColorAsState(if (active || merged > 0.5f) SkyColors.Aurora else SkyColors.OnSurfaceVariant, label = "ikon")
+    val tint by animateColorAsState(if (active || (highlightWhenOpen && merged > 0.5f)) SkyColors.Aurora else SkyColors.OnSurfaceVariant, label = "ikon")
     Box(
         modifier
             .size(size)
