@@ -27,6 +27,8 @@ fun kindLabel(kind: ObjectKind): String = stringResource(
         ObjectKind.SUN -> R.string.kind_sun_long
         ObjectKind.MOON -> R.string.kind_moon
         ObjectKind.GALAXY -> R.string.kind_galaxy
+        ObjectKind.NEBULA -> R.string.kind_nebula
+        ObjectKind.CLUSTER -> R.string.kind_cluster
         ObjectKind.CONSTELLATION -> R.string.kind_constellation
         ObjectKind.SATELLITE -> R.string.kind_satellite
     },
@@ -60,6 +62,13 @@ fun description(details: ObjectDetails): String {
             },
         )
         obj == SkyObject.AndromedaGalaxy -> stringResource(R.string.desc_m31)
+        obj is SkyObject.DeepSky -> stringResource(
+            when (details.kind) {
+                ObjectKind.NEBULA -> R.string.desc_dso_nebula
+                ObjectKind.CLUSTER -> R.string.desc_dso_cluster
+                else -> R.string.desc_dso_galaxy
+            },
+        )
         obj is SkyObject.Satellite -> stringResource(
             when {
                 obj.noradId == ISS_NORAD_ID -> R.string.desc_iss
@@ -176,6 +185,8 @@ fun factLabel(label: FactLabel): String = stringResource(
         FactLabel.HEIGHT -> R.string.fact_height
         FactLabel.SPEED -> R.string.fact_speed
         FactLabel.VISIBILITY -> R.string.fact_visibility
+        FactLabel.CATALOG -> R.string.fact_catalog
+        FactLabel.SIZE -> R.string.fact_size
     },
 )
 
@@ -236,6 +247,7 @@ fun factValue(value: FactValue): String {
             },
         )
         is FactValue.Text -> value.text
+        is FactValue.Arcminutes -> stringResource(R.string.value_arcmin, num(value.arcminutes, 0))
         FactValue.NeverSets -> stringResource(R.string.value_never_sets)
         FactValue.NeverRises -> stringResource(R.string.value_never_rises)
     }

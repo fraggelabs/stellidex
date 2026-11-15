@@ -15,7 +15,7 @@
     <string name="layer_constellation_names">Constellation names</string>
     <string name="layer_stars">Stars</string>
     <string name="layer_solar_system">Sun, Moon and planets</string>
-    <string name="layer_galaxy">Galaxies</string>
+    <string name="layer_galaxy">Galaxies, nebulae and clusters</string>
     <string name="layer_iss">Space station (ISS)</string>
     <string name="layer_starlink">Starlink</string>
     <string name="kind_satellite">Satellite</string>
@@ -95,4 +95,12 @@
     <string name="value_celsius">%1$d °C</string>
     <string name="value_billion_years">%1$s billion years</string>
     <string name="value_rank">No. %1$d in the sky</string>
+    <string name="kind_nebula">Nebula</string>
+    <string name="kind_cluster">Star cluster</string>
+    <string name="desc_dso_galaxy">A galaxy far beyond the Milky Way: billions of stars that show here as a faint smudge.</string>
+    <string name="desc_dso_nebula">A cloud of gas and dust in the Milky Way, where new stars are born or an old star has shed its outer layers.</string>
+    <string name="desc_dso_cluster">A group of stars born from the same cloud and held together by gravity.</string>
+    <string name="fact_catalog">Catalogue number</string>
+    <string name="fact_size">Size in the sky</string>
+    <string name="value_arcmin">%1$s′ (the full moon is 31′)</string>
 </resources>

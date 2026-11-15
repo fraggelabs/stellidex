@@ -15,7 +15,7 @@
     <string name="layer_constellation_names">Namn på stjärnbilder</string>
     <string name="layer_stars">Stjärnor</string>
     <string name="layer_solar_system">Sol, måne och planeter</string>
-    <string name="layer_galaxy">Galaxer</string>
+    <string name="layer_galaxy">Galaxer, nebulosor och hopar</string>
     <string name="layer_iss">Rymdstationen ISS</string>
     <string name="layer_starlink">Starlink</string>
     <string name="kind_satellite">Satellit</string>
@@ -96,4 +96,12 @@
     <string name="value_celsius">%1$d °C</string>
     <string name="value_billion_years">%1$s miljarder år</string>
     <string name="value_rank">Nr %1$d på himlen</string>
+    <string name="kind_nebula">Nebulosa</string>
+    <string name="kind_cluster">Stjärnhop</string>
+    <string name="desc_dso_galaxy">En galax långt bortom Vintergatan: miljarder stjärnor som här syns som en svag dimfläck.</string>
+    <string name="desc_dso_nebula">Ett moln av gas och stoft i Vintergatan, där nya stjärnor föds eller en gammal stjärna har kastat av sina yttre lager.</string>
+    <string name="desc_dso_cluster">En samling stjärnor som föddes ur samma moln och hålls ihop av tyngdkraften.</string>
+    <string name="fact_catalog">Katalognummer</string>
+    <string name="fact_size">Storlek på himlen</string>
+    <string name="value_arcmin">%1$s′ (fullmånen är 31′)</string>
 </resources>

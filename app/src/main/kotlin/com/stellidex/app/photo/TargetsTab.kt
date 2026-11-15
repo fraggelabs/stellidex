@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
  * liten kurva över hur högt objektet står genom natten; ett tryck fäller ut tips för just det objektet.
  */
 @Composable
-fun TargetsTab(night: PhotoNight, camera: CameraBody, names: Map<String, String>, time: (Long) -> String) {
+fun TargetsTab(night: PhotoNight, camera: CameraBody, names: Map<String, String>, time: (Long) -> String, onShowOnSky: (String) -> Unit) {
     var filter by rememberSaveable { mutableStateOf<DeepSkyType?>(null) }
     var showAll by rememberSaveable(night.plan.date) { mutableStateOf(false) }
     var open by rememberSaveable(night.plan.date) { mutableStateOf<String?>(null) }
@@ -102,6 +102,7 @@ fun TargetsTab(night: PhotoNight, camera: CameraBody, names: Map<String, String>
                     time = time,
                     expanded = open == target.obj.id,
                     onClick = { open = if (open == target.obj.id) null else target.obj.id },
+                    onShowOnSky = { onShowOnSky(target.obj.id) },
                 )
             }
             if (!showAll && shown.size > FIRST) {
@@ -141,6 +142,7 @@ private fun TargetRow(
     time: (Long) -> String,
     expanded: Boolean,
     onClick: () -> Unit,
+    onShowOnSky: () -> Unit,
 ) {
     val obj = target.obj
     val interaction = remember { MutableInteractionSource() }
@@ -197,6 +199,22 @@ private fun TargetRow(
                     else Detail(stringResource(R.string.photo_target_fill, (fill / 5.0).roundToInt() * 5))
                 }
                 Detail(stringResource(if (obj.magnitude <= 5.0 && obj.type == DeepSkyType.CLUSTER) R.string.photo_target_tip_bright else R.string.photo_target_tip_faint))
+                // Till himlen: fotoläget stängs och himlen pekar ut objektet.
+                val showInteraction = remember { MutableInteractionSource() }
+                Row(
+                    Modifier
+                        .padding(top = 12.dp)
+                        .height(44.dp)
+                        .jellyPress(showInteraction)
+                        .jelly(RoundedCornerShape(22.dp), top = AURORA_TOP, bottom = SkyColors.Aurora, elevation = 6.dp, sheen = false)
+                        .clickable(interactionSource = showInteraction, indication = null, role = Role.Button, onClick = onShowOnSky)
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_my_direction), contentDescription = null, tint = SkyColors.OnAurora, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.photo_target_show), fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(800), color = SkyColors.OnAurora)
+                }
             }
         }
     }

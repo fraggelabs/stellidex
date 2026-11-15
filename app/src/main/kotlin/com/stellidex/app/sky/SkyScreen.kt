@@ -412,7 +412,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                     },
                 ) {
-                    ObjectSheetContent(details, onClose = { viewModel.select(null) }, onPeekHeight = { peekHeight = it })
+                    ObjectSheetContent(details, onClose = { viewModel.select(null) }, onPeekHeight = { peekHeight = it }, collapsed = sheetState.targetValue != SheetValue.Expanded)
                 }
             }
         },
@@ -432,6 +432,9 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 starLabels = viewModel.starLabels,
                 bodyLabels = bodyLabels,
                 andromedaLabel = viewModel.andromedaLabel,
+                deepSkyLabels = viewModel.deepSkyLabels,
+                deepSkyTypes = viewModel.deepSkyTypes,
+                deepSkyNamed = viewModel::hasOwnName,
                 satellites = satellites,
                 compassShort = compassShort,
                 selection = selection,
@@ -553,7 +556,8 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                     bodyLabels.map { SearchTarget(it, SkyColors.Wanderer) } +
                         viewModel.starLabels.map { SearchTarget(it, SkyColors.Star) } +
                         viewModel.constellationLabels.map { SearchTarget(it, SkyColors.Constellation) } +
-                        SearchTarget(viewModel.andromedaLabel, SkyColors.Star)
+                        SearchTarget(viewModel.andromedaLabel, SkyColors.Star) +
+                        viewModel.deepSkyLabels.map { SearchTarget(it, SkyColors.Star) }
                 }
                 SearchPanelContent(
                     targets = targets,
@@ -765,6 +769,14 @@ private fun findNearest(
     }
     val andromeda = viewModel.andromedaLabel
     if (galaxy && distanceDp(andromeda, at, camera, density) < BODY_TOUCH_RADIUS_DP) return andromeda.obj
+    if (galaxy) {
+        // Messier-objekten: bara de som syns (de utan eget namn först när man zoomat in).
+        val zoomedIn = camera.fovDeg < 45f
+        val dso = viewModel.deepSkyLabels
+            .filter { zoomedIn || viewModel.hasOwnName(it) }
+            .minByOrNull { distanceDp(it, at, camera, density) }
+        if (dso != null && distanceDp(dso, at, camera, density) < STAR_TOUCH_RADIUS_DP) return dso.obj
+    }
     if (!stars) return null
 
     // Stjärnor: närmast vinner, men en ljus stjärna "drar till sig" från svaga grannar.

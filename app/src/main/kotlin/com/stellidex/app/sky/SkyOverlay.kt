@@ -59,6 +59,11 @@ fun SkyOverlay(
     starLabels: List<SkyLabel>,
     bodyLabels: List<SkyLabel>,
     andromedaLabel: SkyLabel,
+    /** Messier-objekten (utom Andromedagalaxen) och deras typ, för symbolen. */
+    deepSkyLabels: List<SkyLabel> = emptyList(),
+    deepSkyTypes: Map<String, com.stellidex.astro.DeepSkyType> = emptyMap(),
+    /** true för de Messier-objekt som har ett eget namn; de andra visas först när man zoomat in. */
+    deepSkyNamed: (SkyLabel) -> Boolean = { true },
     /** Satelliterna just nu; de glider mellan uträkningarna (se [SatelliteMark.directionAt]). */
     satellites: List<SatelliteMark>,
     /** Åtta väderstreck medurs från norr, korta ("NV"). */
@@ -80,7 +85,8 @@ fun SkyOverlay(
         val pending = constellationLabels.map { Triple(it.text, SkyLabelStyles.Constellation, "c") } +
             constellationLabels.map { Triple(it.text, SkyLabelStyles.ConstellationLit, "cl") } +
             bodyLabels.map { Triple(it.text, SkyLabelStyles.Wanderer, "w") } +
-            starLabels.map { Triple(it.text, SkyLabelStyles.Star, "s") }
+            starLabels.map { Triple(it.text, SkyLabelStyles.Star, "s") } +
+            deepSkyLabels.map { Triple(it.text, SkyLabelStyles.Star, "d") }
         for (batch in pending.chunked(PREMEASURE_PER_FRAME)) {
             withFrameNanos { }
             for ((text, style, key) in batch) layouts.getOrPut(key + text) { measurer.measure(text, style) }
@@ -278,6 +284,19 @@ fun SkyOverlay(
         }
         if (layers.galaxy) {
             label(andromedaLabel, SkyLabelStyles.Star, "s", SkyColors.Star.copy(alpha = 0.7f), centered = false, offsetPx = 16.dp.toPx())
+            // Messier-objekten: en liten symbol för typen och namnet bredvid. De med eget namn syns
+            // alltid; de som bara har ett nummer (M13) först när man zoomat in, så att himlen inte fylls.
+            val zoomedIn = camera.fovDeg < DEEP_SKY_NUMBERS_FOV
+            for (dso in deepSkyLabels) {
+                if (dso.obj == selection?.obj) continue
+                if (!zoomedIn && !deepSkyNamed(dso)) continue
+                if (!camera.projectEquatorial(dso.x, dso.y, dso.z, point)) continue
+                if (point[0] < -20f || point[0] > size.width + 20f || point[1] < -20f || point[1] > size.height + 20f) continue
+                val at = Offset(point[0], point[1])
+                val faded = if (camera.isBelowHorizon(dso.x, dso.y, dso.z)) 0.38f else 1f
+                drawDeepSkyMark(at, deepSkyTypes[(dso.obj as SkyObject.DeepSky).id], DEEP_SKY_COLOR.copy(alpha = 0.8f * faded))
+                label(dso, SkyLabelStyles.Star, "d", DEEP_SKY_COLOR.copy(alpha = 0.75f), centered = false, offsetPx = 13.dp.toPx())
+            }
         }
         if (layers.constellationNames) {
             for (constellation in constellationLabels) {
@@ -300,6 +319,33 @@ fun SkyOverlay(
             val d = if (chosenSatellite != null) satDirection.also { chosenSatellite.directionAt(nowMillis, it) } else chosen.direction
             camera.screenDirectionEquatorial(d[0], d[1], d[2], point)
             drawGuideArrow(guideArea, point[0], point[1], arrowPulse.value, arrowGlow)
+        }
+    }
+}
+
+/** Messier-objektens färg: ett svalt, ljust blåviolett – skiljer dem från stjärnornas vita. */
+private val DEEP_SKY_COLOR = Color(0xFFC3CBFF)
+
+/** Under så här stort synfält (grader) visas även Messier-objekt utan eget namn. */
+private const val DEEP_SKY_NUMBERS_FOV = 45f
+
+/**
+ * Ett Messier-objekts symbol, samma som i fotoläget: galax = lutad ellips, nebulosa = mjuk fläck,
+ * stjärnhop = ring av prickar.
+ */
+private fun DrawScope.drawDeepSkyMark(at: Offset, type: com.stellidex.astro.DeepSkyType?, color: Color) {
+    val r = 6.dp.toPx()
+    when (type) {
+        com.stellidex.astro.DeepSkyType.GALAXY -> withTransform({ rotate(-30f, at) }) {
+            drawOval(color, topLeft = Offset(at.x - r, at.y - r * 0.45f), size = Size(2 * r, r * 0.9f), style = Stroke(width = 1.4.dp.toPx()))
+        }
+        com.stellidex.astro.DeepSkyType.NEBULA -> {
+            drawCircle(color.copy(alpha = color.alpha * 0.35f), r, at)
+            drawCircle(color, r, at, style = Stroke(width = 1.2.dp.toPx()))
+        }
+        else -> for (i in 0 until 6) {
+            val angle = i * Math.PI.toFloat() / 3f
+            drawCircle(color, 1.3.dp.toPx(), at + Offset(r * kotlin.math.cos(angle), r * kotlin.math.sin(angle)))
         }
     }
 }

@@ -225,4 +225,6 @@
     <string name="photo_camera_moon_lit">I natt är %1$d %% av månen belyst.</string>
     <string name="photo_camera_moon_why">Månen lyser av solljus och behöver mycket kortare tid än stjärnorna. Börja med de här inställningarna och justera tills kratrarna syns.</string>
     <string name="photo_camera_moon_phone">Tryck på månen på skärmen och dra ner ljusstyrkan tills kratrarna syns.</string>
+    <string name="photo_target_show">Visa på himlen</string>
+    <string name="sheet_more_hint">Dra upp för bild och fakta</string>
 </resources>

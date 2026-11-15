@@ -112,10 +112,12 @@ class PhotoViewModel(private val app: StellidexApp, language: String) : ViewMode
         viewModelScope.launch { _clouds.value = app.clouds.forecast(geo.latitudeDeg, geo.longitudeDeg) }
     }
 
-    /** Börja på i natt varje gång sidan öppnas. */
+    /**
+     * Varje gång sidan öppnas: natten blir i natt igen, men fliken är den man senast valde – så att man
+     * landar i Mål igen efter "Visa på himlen".
+     */
     fun showTonight() {
         offset.value = 0
-        _tab.value = PhotoTab.TONIGHT
         refreshClouds()
     }
 

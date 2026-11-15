@@ -80,7 +80,7 @@ import kotlinx.coroutines.delay
  * månen, och raderna under ger månen, Vintergatan och skymningarna.
  */
 @Composable
-fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit) {
+fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit, onShowOnSky: (String) -> Unit = {}) {
     val night by viewModel.night.collectAsStateWithLifecycle()
     val nightMode by viewModel.nightMode.collectAsStateWithLifecycle()
     val tab by viewModel.tab.collectAsStateWithLifecycle()
@@ -143,7 +143,7 @@ fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit) {
                         label = "natt",
                     ) { shown ->
                         if (shownTab == PhotoTab.TONIGHT) NightContent(shown, now, clouds)
-                        else TargetsTab(shown, Exposure.preset(camera.bodyId), viewModel.names, time)
+                        else TargetsTab(shown, Exposure.preset(camera.bodyId), viewModel.names, time, onShowOnSky)
                     }
                     PhotoTab.MOON -> MoonTab(moonMonth, time)
                     PhotoTab.CAMERA -> CameraTab(camera, viewModel::updateCamera, moonIllumination = current.tonightMoonIllumination)

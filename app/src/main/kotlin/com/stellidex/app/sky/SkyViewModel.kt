@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stellidex.app.StellidexApp
 import com.stellidex.astro.BodyState
+import com.stellidex.astro.DeepSkyObject
+import com.stellidex.astro.DeepSkyType
 import com.stellidex.astro.KM_PER_AU
 import com.stellidex.astro.RiseSet
 import com.stellidex.astro.SkyCalculator
@@ -110,6 +112,32 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
     val andromedaLabel: SkyLabel = unitVector(Andromeda.RA_DEG, Andromeda.DEC_DEG).let { v ->
         SkyLabel(names[Andromeda.NAME_ID] ?: "M31", v[0].toFloat(), v[1].toFloat(), v[2].toFloat(), Andromeda.MAGNITUDE.toFloat(), SkyObject.AndromedaGalaxy)
+    }
+
+    /** Messier-katalogen (galaxer, nebulosor, stjärnhopar), per id. */
+    private val deepSky: Map<String, DeepSkyObject> = app.messier.associateBy { it.id }
+
+    /** Typen för varje Messier-objekt på himlen, så att rätt symbol kan ritas. */
+    val deepSkyTypes: Map<String, DeepSkyType> = deepSky.mapValues { it.value.type }
+
+    /**
+     * Namn på himlen för Messier-objekten (utom Andromedagalaxen, som har sin egen): de med eget namn
+     * först, sedan ljusast först. De utan eget namn heter "M13" och visas först när man zoomat in.
+     */
+    val deepSkyLabels: List<SkyLabel> = app.messier
+        .filter { it.id != "M31" }
+        .sortedWith(compareBy({ !names.containsKey(it.nameId) }, { it.magnitude }))
+        .map { obj ->
+            val v = unitVector(obj.raDeg, obj.decDeg)
+            SkyLabel(names[obj.nameId] ?: obj.id, v[0].toFloat(), v[1].toFloat(), v[2].toFloat(), obj.magnitude.toFloat(), SkyObject.DeepSky(obj.id))
+        }
+
+    /** Har objektet ett eget namn (Plejaderna), eller bara ett nummer (M13)? */
+    fun hasOwnName(label: SkyLabel): Boolean = (label.obj as? SkyObject.DeepSky)?.let { names.containsKey(deepSky[it.id]?.nameId) } ?: true
+
+    /** Fotoläget: välj ett Messier-objekt, så att himlen pekar ut det. */
+    fun showOnSky(id: String) {
+        select(if (id == "M31") SkyObject.AndromedaGalaxy else SkyObject.DeepSky(id))
     }
 
     @Volatile
@@ -274,6 +302,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                 is SkyObject.Body -> SkyCalculator.riseSet(obj.body, now, where)
                 is SkyObject.Star -> SkyCalculator.riseSet(stars.raDeg[obj.index].toDouble(), stars.decDeg[obj.index].toDouble(), now, where)
                 SkyObject.AndromedaGalaxy -> SkyCalculator.riseSet(Andromeda.RA_DEG, Andromeda.DEC_DEG, now, where)
+                is SkyObject.DeepSky -> deepSky[obj.id]?.let { SkyCalculator.riseSet(it.raDeg, it.decDeg, now, where) } ?: return@launch
                 is SkyObject.ConstellationFigure, is SkyObject.Satellite -> return@launch
             }
             if (selected == obj) {
@@ -456,6 +485,32 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                 )
             }
 
+            is SkyObject.DeepSky -> {
+                val d = deepSky[obj.id] ?: return null
+                val position = frame.horizontal(d.raDeg, d.decDeg)
+                val own = names[d.nameId]
+                ObjectDetails(
+                    obj = obj,
+                    title = own ?: d.id,
+                    kind = when (d.type) {
+                        DeepSkyType.GALAXY -> ObjectKind.GALAXY
+                        DeepSkyType.NEBULA -> ObjectKind.NEBULA
+                        DeepSkyType.CLUSTER -> ObjectKind.CLUSTER
+                    },
+                    inConstellation = constellationName(d.raDeg, d.decDeg),
+                    altitudeDeg = position.altitudeDeg,
+                    azimuthDeg = position.azimuthDeg,
+                    direction = floatVector(d.raDeg, d.decDeg),
+                    facts = buildList {
+                        // Numret står under rubriken när objektet har ett eget namn.
+                        if (own != null) add(Fact(FactLabel.CATALOG, FactValue.Text(d.id)))
+                        if (d.magnitude < DeepSkyObject.UNKNOWN_MAGNITUDE) add(Fact(FactLabel.BRIGHTNESS, FactValue.Magnitude(d.magnitude)))
+                        if (d.sizeArcmin > 0) add(Fact(FactLabel.SIZE, FactValue.Arcminutes(d.sizeArcmin)))
+                        addAll(riseSetFacts)
+                    },
+                )
+            }
+
             SkyObject.AndromedaGalaxy -> {
                 val position = frame.horizontal(Andromeda.RA_DEG, Andromeda.DEC_DEG)
                 ObjectDetails(
@@ -497,6 +552,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
             is SkyObject.Star -> frame.horizontal(stars.raDeg[obj.index].toDouble(), stars.decDeg[obj.index].toDouble()).altitudeDeg
             is SkyObject.Body -> bodies.firstOrNull { it.body == obj.body }?.let { frame.horizontal(it.raDeg, it.decDeg).altitudeDeg }
             SkyObject.AndromedaGalaxy -> frame.horizontal(Andromeda.RA_DEG, Andromeda.DEC_DEG).altitudeDeg
+            is SkyObject.DeepSky -> deepSky[obj.id]?.let { frame.horizontal(it.raDeg, it.decDeg).altitudeDeg }
             is SkyObject.ConstellationFigure -> null
             is SkyObject.Satellite -> satelliteLooks[obj.noradId]?.look?.altitudeDeg
         }

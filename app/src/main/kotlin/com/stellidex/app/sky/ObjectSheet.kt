@@ -35,7 +35,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -74,7 +77,7 @@ import kotlin.math.sqrt
  *   runt om, utan draghandtag, allt på en gång och en mindre bild – himlen ska synas bredvid
  */
 @Composable
-fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight: (Dp) -> Unit, sidePanel: Boolean = false) {
+fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight: (Dp) -> Unit, sidePanel: Boolean = false, collapsed: Boolean = true) {
     val density = LocalDensity.current
     val shape = if (sidePanel) RoundedCornerShape(SkyShapes.Sheet) else RoundedCornerShape(topStart = SkyShapes.Sheet, topEnd = SkyShapes.Sheet)
     Column(
@@ -106,7 +109,7 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
                 // Samma runda gelé-knapp som i hörnen, lite mindre.
                 JellyButton(R.drawable.ic_close, stringResource(R.string.close), onClick = onClose, size = 42.dp)
             }
-            Text(details.title, style = SkyType.Hero, color = SkyColors.OnSurface, modifier = Modifier.padding(end = 12.dp))
+            HeroTitle(details.title, Modifier.padding(end = 12.dp))
             // Det latinska namnet hör till namnet, inte till faktan: en lugn rad direkt under rubriken
             // (som egen faktaruta såg det ut som en knapp).
             latinName(details)?.let { latin ->
@@ -117,6 +120,9 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
                 Text(text, fontFamily = Nunito, fontSize = 16.sp, lineHeight = 24.sp, color = SkyColors.OnSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
             }
             Text(whereNow(details), fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = SkyColors.Accent)
+            // Att arket går att dra upp: en pil som gungar sakta och en rad om vad som finns där.
+            // Tonas bort när arket är uppdraget.
+            if (!sidePanel) MoreBelowHint(visible = collapsed)
         }
 
         // Resten, som kommer fram när man drar upp arket.
@@ -129,6 +135,60 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
         }
         Spacer(Modifier.height(16.dp))
         if (!sidePanel) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+    }
+}
+
+/**
+ * Namnet stort. Ett långt ord (Triangelgalaxen) får aldrig brytas mitt i: texten krymper i stället
+ * tills det längsta ordet ryms på en rad.
+ */
+@Composable
+private fun HeroTitle(title: String, modifier: Modifier = Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val width = constraints.maxWidth
+        val longest = remember(title) { title.split(' ').maxByOrNull { it.length } ?: title }
+        val style = remember(title, width) {
+            var size = SkyType.Hero.fontSize.value
+            var style = SkyType.Hero
+            while (size > 26f) {
+                style = SkyType.Hero.copy(fontSize = size.sp, lineHeight = (size + 4f).sp)
+                val w = measurer.measure(longest, style, softWrap = false, maxLines = 1).size.width
+                if (w <= width) break
+                size -= 2f
+            }
+            style
+        }
+        Text(title, style = style, color = SkyColors.OnSurface)
+    }
+}
+
+/** Ledtråden längst ner i det korta arket: dra upp för bild och fakta. */
+@Composable
+private fun MoreBelowHint(visible: Boolean) {
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, label = "ledtråd")
+    val bob by rememberInfiniteTransition(label = "gung").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pil",
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp, end = 12.dp).alpha(alpha),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_next),
+            contentDescription = null,
+            tint = SkyColors.Muted,
+            modifier = Modifier
+                .size(18.dp)
+                .rotate(-90f)
+                .graphicsLayer { translationY = -3.dp.toPx() * bob },
+        )
+        Spacer(Modifier.size(6.dp))
+        Text(stringResource(R.string.sheet_more_hint), fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight(700), color = SkyColors.Muted)
     }
 }
 
@@ -211,6 +271,8 @@ private fun ObjectPicture(details: ObjectDetails, modifier: Modifier) {
         obj is SkyObject.Body -> Globe(obj.body, details.bodyState, details.title, modifier)
         details.kind == ObjectKind.CONSTELLATION -> ConstellationFigure(details.figure, modifier)
         details.kind == ObjectKind.GALAXY -> GalaxyPicture(modifier)
+        details.kind == ObjectKind.NEBULA -> NebulaPicture(modifier)
+        details.kind == ObjectKind.CLUSTER -> ClusterPicture(modifier)
         details.kind == ObjectKind.SATELLITE -> SatellitePicture(modifier)
         else -> StarPicture(details.colorIndexBV, modifier)
     }
@@ -290,6 +352,40 @@ private fun GalaxyPicture(modifier: Modifier) {
             }
         }
         drawCircle(Brush.radialGradient(0f to Color(0xFFFFF3DC), 1f to Color.Transparent, center = c, radius = 16.dp.toPx()), 16.dp.toPx(), c)
+    }
+}
+
+/** En nebulosa: ett mjukt, ojämnt moln av gas i rosa och blått, med en stjärna inuti. */
+@Composable
+private fun NebulaPicture(modifier: Modifier) {
+    val glow = remember { com.stellidex.app.ui.GlowShader() }
+    val glow2 = remember { com.stellidex.app.ui.GlowShader() }
+    val glow3 = remember { com.stellidex.app.ui.GlowShader() }
+    Canvas(modifier) {
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val a = c + Offset(-28.dp.toPx(), 10.dp.toPx())
+        val b = c + Offset(30.dp.toPx(), -14.dp.toPx())
+        drawCircle(glow.brush(a, 95.dp.toPx(), Color(0xFFE7A6D8), inner = 0.45f, middle = 0.18f, middleAt = 0.35f), 95.dp.toPx(), a)
+        drawCircle(glow2.brush(b, 85.dp.toPx(), Color(0xFF9FB6FF), inner = 0.40f, middle = 0.16f, middleAt = 0.35f), 85.dp.toPx(), b)
+        drawCircle(glow3.brush(c, 50.dp.toPx(), Color(0xFFFFE6F4), inner = 0.35f, middle = 0.12f, middleAt = 0.4f), 50.dp.toPx(), c)
+        drawCircle(Brush.radialGradient(0f to Color.White, 1f to Color.Transparent, center = c, radius = 7.dp.toPx()), 7.dp.toPx(), c)
+    }
+}
+
+/** En stjärnhop: många stjärnor tätt samlade, tätast i mitten (samma mönster varje gång). */
+@Composable
+private fun ClusterPicture(modifier: Modifier) {
+    Canvas(modifier) {
+        val c = Offset(size.width / 2f, size.height / 2f)
+        val random = java.util.Random(7)
+        repeat(90) {
+            // Tätare mot mitten: radien dras som kvadraten av ett slumptal.
+            val r = 90.dp.toPx() * random.nextFloat().let { it * it }
+            val angle = random.nextFloat() * 2f * Math.PI.toFloat()
+            val at = c + Offset(r * kotlin.math.cos(angle), r * kotlin.math.sin(angle))
+            val big = 1.2f + 2.6f * random.nextFloat().let { it * it * it }
+            drawCircle(Color(0xFFFFF6E8).copy(alpha = 0.55f + 0.45f * random.nextFloat()), big.dp.toPx(), at)
+        }
     }
 }
 

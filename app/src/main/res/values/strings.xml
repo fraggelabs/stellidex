@@ -228,4 +228,6 @@
     <string name="photo_camera_moon_lit">Tonight %1$d%% of the moon is lit.</string>
     <string name="photo_camera_moon_why">The moon is lit by the sun and needs far less time than the stars. Start with these settings and adjust until the craters show.</string>
     <string name="photo_camera_moon_phone">Tap the moon on screen and lower the brightness until the craters show.</string>
+    <string name="photo_target_show">Show in the sky</string>
+    <string name="sheet_more_hint">Pull up for picture and facts</string>
 </resources>

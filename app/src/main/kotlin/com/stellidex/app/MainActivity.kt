@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
                                 clip = p < 1f
                             },
                         ) {
-                            PhotoScreen(photoViewModel, onClose = { photoOpen = false })
+                            PhotoScreen(photoViewModel, onClose = { photoOpen = false }, onShowOnSky = { id -> skyViewModel.showOnSky(id); photoOpen = false })
                         }
                     }
                 }

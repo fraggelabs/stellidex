@@ -16,11 +16,14 @@ sealed interface SkyObject {
 
     data object AndromedaGalaxy : SkyObject
 
+    /** Ett Messier-objekt (utom Andromedagalaxen, som har en egen bild på himlen); [id] är t.ex. "M13". */
+    data class DeepSky(val id: String) : SkyObject
+
     /** En satellit (ISS eller Starlink); [noradId] är dess nummer i satellitkatalogen. */
     data class Satellite(val noradId: Int) : SkyObject
 }
 
-enum class ObjectKind { STAR, PLANET, SUN, MOON, GALAXY, CONSTELLATION, SATELLITE }
+enum class ObjectKind { STAR, PLANET, SUN, MOON, GALAXY, NEBULA, CLUSTER, CONSTELLATION, SATELLITE }
 
 /** Kan man se satelliten just nu, och om inte – varför? */
 enum class SatelliteVisibility { VISIBLE, IN_SHADOW, DAYLIGHT, BELOW_HORIZON }
@@ -62,6 +65,9 @@ sealed interface FactValue {
     data class BrightnessRank(val rank: Int) : FactValue
 
     data class KmPerSecond(val kmPerSecond: Double) : FactValue
+
+    /** Utsträckning på himlen i bågminuter (fullmånen är ungefär 31′). */
+    data class Arcminutes(val arcminutes: Double) : FactValue
     data class Visibility(val state: SatelliteVisibility) : FactValue
 
     data class Text(val text: String) : FactValue
@@ -72,7 +78,7 @@ sealed interface FactValue {
 enum class FactLabel {
     DISTANCE, LIGHT_TRAVEL, DIAMETER, MASS, DAY_LENGTH, YEAR_LENGTH, ORBIT_EARTH, MOONS, TEMPERATURE,
     BRIGHTNESS, STAR_TYPE, BRIGHTNESS_RANK, ILLUMINATED, NEXT_FULL_MOON, AGE, RISES, SETS, RISE_SET,
-    LATIN_NAME, BRIGHTEST_STAR, GALAXY_TYPE, HEIGHT, SPEED, VISIBILITY,
+    LATIN_NAME, BRIGHTEST_STAR, GALAXY_TYPE, HEIGHT, SPEED, VISIBILITY, CATALOG, SIZE,
 }
 
 data class Fact(val label: FactLabel, val value: FactValue)
