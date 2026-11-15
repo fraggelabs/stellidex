@@ -26,6 +26,10 @@ class PhotoToolsTest {
         assertEquals(10.68, m31.raDeg, 0.05)
         assertEquals(41.27, m31.decDeg, 0.05)
         assertTrue(catalog.none { it.id == "M40" || it.id == "M73" })
+        // Avstånd finns för alla, i ljusår: M106 ligger 23,7 miljoner ljusår bort, Plejaderna drygt 400.
+        assertTrue(catalog.none { it.distanceLightYears.isNaN() })
+        assertEquals(23.7e6, catalog.first { it.id == "M106" }.distanceLightYears, 0.1e6)
+        assertEquals(425.0, catalog.first { it.id == "M45" }.distanceLightYears, 30.0)
     }
 
     @Test

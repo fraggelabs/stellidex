@@ -62,8 +62,6 @@ fun SkyOverlay(
     /** Messier-objekten (utom Andromedagalaxen) och deras typ, för symbolen. */
     deepSkyLabels: List<SkyLabel> = emptyList(),
     deepSkyTypes: Map<String, com.stellidex.astro.DeepSkyType> = emptyMap(),
-    /** true för de Messier-objekt som har ett eget namn; de andra visas först när man zoomat in. */
-    deepSkyNamed: (SkyLabel) -> Boolean = { true },
     /** Satelliterna just nu; de glider mellan uträkningarna (se [SatelliteMark.directionAt]). */
     satellites: List<SatelliteMark>,
     /** Åtta väderstreck medurs från norr, korta ("NV"). */
@@ -284,12 +282,12 @@ fun SkyOverlay(
         }
         if (layers.galaxy) {
             label(andromedaLabel, SkyLabelStyles.Star, "s", SkyColors.Star.copy(alpha = 0.7f), centered = false, offsetPx = 16.dp.toPx())
-            // Messier-objekten: en liten symbol för typen och namnet bredvid. De med eget namn syns
-            // alltid; de som bara har ett nummer (M13) först när man zoomat in, så att himlen inte fylls.
-            val zoomedIn = camera.fovDeg < DEEP_SKY_NUMBERS_FOV
+            // Messier-objekten: en liten symbol för typen och namnet bredvid. Som stjärnorna efter
+            // ljusstyrka: utzoomad de man ser med blotta ögat eller handkikare, inzoomad även de svaga.
+            val limit = deepSkyLimitMagnitude(camera.fovDeg)
             for (dso in deepSkyLabels) {
                 if (dso.obj == selection?.obj) continue
-                if (!zoomedIn && !deepSkyNamed(dso)) continue
+                if (dso.magnitude > limit) continue
                 if (!camera.projectEquatorial(dso.x, dso.y, dso.z, point)) continue
                 if (point[0] < -20f || point[0] > size.width + 20f || point[1] < -20f || point[1] > size.height + 20f) continue
                 val at = Offset(point[0], point[1])
@@ -325,9 +323,6 @@ fun SkyOverlay(
 
 /** Messier-objektens färg: ett svalt, ljust blåviolett – skiljer dem från stjärnornas vita. */
 private val DEEP_SKY_COLOR = Color(0xFFC3CBFF)
-
-/** Under så här stort synfält (grader) visas även Messier-objekt utan eget namn. */
-private const val DEEP_SKY_NUMBERS_FOV = 45f
 
 /**
  * Ett Messier-objekts symbol, samma som i fotoläget: galax = lutad ellips, nebulosa = mjuk fläck,

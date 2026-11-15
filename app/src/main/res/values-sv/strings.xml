@@ -97,12 +97,12 @@
     <string name="about_places">Orter</string>
     <string name="about_places_body">Ortnamn och tidszoner kommer från GeoNames.</string>
     <string name="about_messier">Mål i fotoläget</string>
-    <string name="about_messier_body">Messier-katalogen från NASA HEASARC.</string>
+    <string name="about_messier_body">Messier-katalogen från NASA HEASARC. Avstånden kommer från Wikipedia.</string>
     <string name="about_clouds">Molnprognos</string>
     <string name="about_clouds_body">Molnprognosen i fotoläget kommer från SMHI.</string>
     <string name="about_privacy">Dina uppgifter</string>
     <string name="about_privacy_location">Din plats stannar i telefonen. Den används bara för att räkna ut himlen, och appen skickar den inte vidare.</string>
-    <string name="about_privacy_network">Appen går bara ut på internet för att hämta satellitbanor från CelesTrak och, i fotoläget, molnprognos från SMHI. Till CelesTrak skickas ingen plats och inget id. Till SMHI skickas platsen avrundad till ungefär en kilometer, men inget id.</string>
+    <string name="about_privacy_network">Appen går bara ut på internet för att hämta satellitbanor från CelesTrak och, i fotoläget, molnprognos från SMHI. Till CelesTrak skickas ingen plats och inget id. Till SMHI skickas platsen avrundad till ungefär en kilometer, men inget id. Har du slagit på notiser om klara nätter görs det också några gånger på eftermiddagen och kvällen.</string>
     <string name="about_privacy_none">Inget konto, ingen spårning, inga annonser.</string>
     <string name="about_licenses">Licenstexter</string>
     <string name="about_licenses_body">Byggd med Kotlin, Jetpack Compose och AndroidX från JetBrains och Google, och OkHttp från Square.</string>
@@ -227,4 +227,14 @@
     <string name="photo_camera_moon_phone">Tryck på månen på skärmen och dra ner ljusstyrkan tills kratrarna syns.</string>
     <string name="photo_target_show">Visa på himlen</string>
     <string name="sheet_more_hint">Dra upp för bild och fakta</string>
+    <string name="alerts_toggle">Säg till när det blir klart</string>
+    <string name="alerts_explain">En notis på eftermiddagen när SMHI lovar minst två klara timmar under nattens bästa tid. Högst en per natt, och bara i Norden.</string>
+    <string name="alerts_channel">Klara nätter</string>
+    <string name="alerts_channel_description">När det blir klart och mörkt nog att fotografera stjärnhimlen.</string>
+    <string name="alerts_title">Klart och mörkt i natt</string>
+    <string name="alerts_text">Klar himmel %1$s–%2$s enligt SMHI. Bra för stjärnor och Vintergatan.</string>
+    <string name="photo_filter_label">Visa</string>
+    <string name="photo_target_distance">Avstånd: %1$s.</string>
+    <string name="photo_distance_ly">%1$s ljusår</string>
+    <string name="photo_distance_mly">%1$s miljoner ljusår</string>
 </resources>

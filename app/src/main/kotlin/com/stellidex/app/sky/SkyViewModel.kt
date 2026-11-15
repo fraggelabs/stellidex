@@ -122,7 +122,8 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
     /**
      * Namn på himlen för Messier-objekten (utom Andromedagalaxen, som har sin egen): de med eget namn
-     * först, sedan ljusast först. De utan eget namn heter "M13" och visas först när man zoomat in.
+     * först, sedan ljusast först, så att de vinner när etiketter krockar. De utan eget namn heter "M13".
+     * Hur svaga som visas beror på zoomen (se [deepSkyLimitMagnitude]).
      */
     val deepSkyLabels: List<SkyLabel> = app.messier
         .filter { it.id != "M31" }
@@ -132,8 +133,6 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
             SkyLabel(names[obj.nameId] ?: obj.id, v[0].toFloat(), v[1].toFloat(), v[2].toFloat(), obj.magnitude.toFloat(), SkyObject.DeepSky(obj.id))
         }
 
-    /** Har objektet ett eget namn (Plejaderna), eller bara ett nummer (M13)? */
-    fun hasOwnName(label: SkyLabel): Boolean = (label.obj as? SkyObject.DeepSky)?.let { names.containsKey(deepSky[it.id]?.nameId) } ?: true
 
     /** Fotoläget: välj ett Messier-objekt, så att himlen pekar ut det. */
     fun showOnSky(id: String) {
@@ -502,6 +501,7 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
                     azimuthDeg = position.azimuthDeg,
                     direction = floatVector(d.raDeg, d.decDeg),
                     facts = buildList {
+                        distanceFact(d.distanceLightYears)?.let { add(it) }
                         // Numret står under rubriken när objektet har ett eget namn.
                         if (own != null) add(Fact(FactLabel.CATALOG, FactValue.Text(d.id)))
                         if (d.magnitude < DeepSkyObject.UNKNOWN_MAGNITUDE) add(Fact(FactLabel.BRIGHTNESS, FactValue.Magnitude(d.magnitude)))
@@ -556,6 +556,20 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
             is SkyObject.ConstellationFigure -> null
             is SkyObject.Satellite -> satelliteLooks[obj.noradId]?.look?.altitudeDeg
         }
+    }
+
+    /**
+     * Avståndet till ett Messier-objekt, avrundat till två värdesiffror (mätningarna är inte noggrannare):
+     * i ljusår för det i Vintergatan, i miljoner ljusår för andra galaxer.
+     */
+    private fun distanceFact(lightYears: Double): Fact? {
+        if (lightYears.isNaN() || lightYears <= 0) return null
+        val magnitude = Math.pow(10.0, kotlin.math.floor(kotlin.math.log10(lightYears)) - 1)
+        val rounded = kotlin.math.round(lightYears / magnitude) * magnitude
+        return Fact(
+            FactLabel.DISTANCE,
+            if (rounded >= 1_000_000) FactValue.MillionLightYears(rounded / 1_000_000) else FactValue.LightYears(rounded),
+        )
     }
 
     /** Korta dygn visas i timmar, långa i jorddygn. */

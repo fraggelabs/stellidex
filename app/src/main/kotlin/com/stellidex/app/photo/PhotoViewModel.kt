@@ -131,6 +131,14 @@ class PhotoViewModel(private val app: StellidexApp, language: String) : ViewMode
 
     fun updateCamera(change: (CameraChoice) -> CameraChoice) = app.camera.update(change)
 
+    /** Notiser om klara, mörka nätter. */
+    val alertsEnabled: StateFlow<Boolean> = app.clearNightAlerts.enabled
+
+    fun setAlerts(on: Boolean) {
+        app.clearNightAlerts.setEnabled(on)
+        ClearNightWorker.schedule(app, on)
+    }
+
     fun cameraBody() = Exposure.preset(camera.value.bodyId)
 
     companion object {

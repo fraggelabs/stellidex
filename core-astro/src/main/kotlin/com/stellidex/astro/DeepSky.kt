@@ -16,6 +16,8 @@ data class DeepSkyObject(
     val sizeArcmin: Double,
     /** Stjärnbildens förkortning (IAU), till exempel "AND". */
     val constellation: String,
+    /** Avstånd i ljusår, eller NaN om det saknas. */
+    val distanceLightYears: Double = Double.NaN,
 ) {
     /** Nyckeln i namnlistorna, till exempel "dso:m31". */
     val nameId: String get() = "dso:" + id.lowercase()
@@ -26,12 +28,15 @@ data class DeepSkyObject(
 }
 
 object DeepSkyCatalog {
-    /** Läser messier.tsv: id, typ, RA, Dec, magnitud, storlek, stjärnbild. Rader med # hoppas över. */
+    /** Läser messier.tsv: id, typ, RA, Dec, magnitud, storlek, stjärnbild, avstånd. Rader med # hoppas över. */
     fun parse(text: String): List<DeepSkyObject> = text.lineSequence()
         .filter { it.isNotBlank() && !it.startsWith("#") }
         .map { line ->
             val f = line.split('\t')
-            DeepSkyObject(f[0], DeepSkyType.valueOf(f[1]), f[2].toDouble(), f[3].toDouble(), f[4].toDouble(), f[5].toDouble(), f[6])
+            DeepSkyObject(
+                f[0], DeepSkyType.valueOf(f[1]), f[2].toDouble(), f[3].toDouble(), f[4].toDouble(), f[5].toDouble(), f[6],
+                distanceLightYears = f.getOrNull(7)?.toDoubleOrNull() ?: Double.NaN,
+            )
         }
         .toList()
 }

@@ -72,6 +72,12 @@ class LocationRepository(private val context: Context, scope: CoroutineScope) {
         }
     }
 
+    /** Platsen när den sparade har lästs in (för bakgrundsjobb, som kan starta innan dess). */
+    suspend fun current(): UserLocation {
+        loaded.await()
+        return _location.value
+    }
+
     fun hasPermission(): Boolean =
         context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 

@@ -167,7 +167,7 @@ internal fun shutterText(seconds: Double): String =
  * alternativen under, där det valda är mint; ett val fäller ihop listan igen.
  */
 @Composable
-private fun <T> JellyDropdown(
+internal fun <T> JellyDropdown(
     label: String,
     value: String,
     options: List<T>,
@@ -232,6 +232,6 @@ private fun <T> JellyDropdown(
 }
 
 @Composable
-private fun DropdownDivider() {
+internal fun DropdownDivider() {
     Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(SkyColors.OnSurface.copy(alpha = 0.08f)))
 }

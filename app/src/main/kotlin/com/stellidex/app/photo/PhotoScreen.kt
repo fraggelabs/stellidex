@@ -87,6 +87,7 @@ fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit, onShowOnSky: (St
     val camera by viewModel.camera.collectAsStateWithLifecycle()
     val clouds by viewModel.clouds.collectAsStateWithLifecycle()
     val moonMonth by viewModel.moonMonth.collectAsStateWithLifecycle()
+    val alerts by viewModel.alertsEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val timeFormat = remember(locale) { android.text.format.DateFormat.getTimeFormat(context) }
@@ -142,7 +143,7 @@ fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit, onShowOnSky: (St
                         contentKey = { it.offset to it.plan.date },
                         label = "natt",
                     ) { shown ->
-                        if (shownTab == PhotoTab.TONIGHT) NightContent(shown, now, clouds)
+                        if (shownTab == PhotoTab.TONIGHT) NightContent(shown, now, clouds, alerts, viewModel::setAlerts)
                         else TargetsTab(shown, Exposure.preset(camera.bodyId), viewModel.names, time, onShowOnSky)
                     }
                     PhotoTab.MOON -> MoonTab(moonMonth, time)
@@ -189,7 +190,7 @@ private fun Header(night: PhotoNight?, onClose: () -> Unit, onStep: (Int) -> Uni
 }
 
 @Composable
-private fun NightContent(night: PhotoNight, now: Long, clouds: CloudForecast?) {
+private fun NightContent(night: PhotoNight, now: Long, clouds: CloudForecast?, alerts: Boolean, onAlerts: (Boolean) -> Unit) {
     val plan = night.plan
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
@@ -245,7 +246,40 @@ private fun NightContent(night: PhotoNight, now: Long, clouds: CloudForecast?) {
                 Column { moon(); milkyWay(); twilight() }
             }
         }
+        Spacer(Modifier.height(12.dp))
+        AlertsCard(alerts, onAlerts)
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+/**
+ * Notiser om klara nätter: en strömbrytare och vad den gör. Behörigheten att visa notiser frågas
+ * först när man slår på dem; säger man nej förblir de avslagna.
+ */
+@Composable
+private fun AlertsCard(on: Boolean, onChange: (Boolean) -> Unit) {
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) onChange(true) }
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .jelly(RoundedCornerShape(SkyShapes.Panel), elevation = 12.dp)
+            .padding(vertical = 8.dp),
+    ) {
+        com.stellidex.app.sky.JellyToggleRow(R.drawable.ic_star, stringResource(R.string.alerts_toggle), on) {
+            when {
+                on -> onChange(false)
+                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED -> onChange(true)
+                else -> permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        Text(
+            stringResource(R.string.alerts_explain),
+            fontFamily = Nunito, fontSize = 14.sp, lineHeight = 20.sp, color = SkyColors.Muted,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+        )
     }
 }
 

@@ -131,6 +131,16 @@ internal object Andromeda {
     const val NAME_ID = "dso:m31"
 }
 
+/**
+ * Hur ljussvaga Messier-objekt som visas på himlen vid ett visst synfält, som för stjärnorna:
+ * utzoomad bara de man ser med blotta ögat eller en handkikare (magnitud 6), inzoomad även de svaga
+ * galaxerna som kräver ett litet teleskop. Andromedagalaxen visas alltid (den har sin egen bild).
+ */
+internal fun deepSkyLimitMagnitude(fovDeg: Float): Float {
+    val zoomedIn = ((60f - fovDeg) / (60f - 15f)).coerceIn(0f, 1f)
+    return 6.0f + (10.5f - 6.0f) * zoomedIn
+}
+
 /** Djurkretsens tolv stjärnbilder (solens bana går genom dem). */
 internal val ZODIAC = setOf("Ari", "Tau", "Gem", "Cnc", "Leo", "Vir", "Lib", "Sco", "Sgr", "Cap", "Aqr", "Psc")
 

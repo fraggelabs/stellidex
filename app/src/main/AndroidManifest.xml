@@ -4,8 +4,10 @@
 
     <!-- Ungefärlig plats räcker: någon kilometers fel märks inte på stjärnhimlen. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Bara för satelliternas banor från CelesTrak. Allt annat fungerar utan nät. -->
+    <!-- Satelliternas banor från CelesTrak och fotolägets molnprognos från SMHI. Allt annat fungerar utan nät. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Notiser om klara, mörka nätter (fotoläget). Frågas först när man slår på dem. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Himlen ritas med OpenGL ES 3.0. -->
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />

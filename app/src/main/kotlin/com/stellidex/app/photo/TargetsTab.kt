@@ -80,7 +80,29 @@ fun TargetsTab(night: PhotoNight, camera: CameraBody, names: Map<String, String>
 
     Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.height(20.dp))
-        ChoiceRow(filters, filter, label = { filterNames[filters.indexOf(it)] }, onSelect = { filter = it; showAll = false }, contentPadding = PaddingValues(horizontal = 20.dp))
+        // Vilka slags mål som visas: en rullgardin (ingen rad som rullar i sidled), med antal i natt.
+        var filterOpen by rememberSaveable { mutableStateOf(false) }
+        fun filterName(type: DeepSkyType?): String {
+            val count = all.count { type == null || it.obj.type == type }
+            return "${filterNames[filters.indexOf(type)]} ($count)"
+        }
+        Box(
+            Modifier
+                .padding(horizontal = 20.dp)
+                .fillMaxWidth()
+                .jelly(RoundedCornerShape(SkyShapes.Panel), elevation = 12.dp)
+                .padding(vertical = 4.dp),
+        ) {
+            JellyDropdown(
+                stringResource(R.string.photo_filter_label),
+                filterName(filter),
+                filters,
+                filter,
+                { filterName(it) },
+                filterOpen,
+                { filterOpen = !filterOpen },
+            ) { filter = it; showAll = false; filterOpen = false }
+        }
         Column(Modifier.padding(horizontal = 20.dp)) {
             // Nattens förutsättningar, bara när de ändrar vad som är värt att ta.
             when {
@@ -192,6 +214,7 @@ private fun TargetRow(
                         },
                     ),
                 )
+                if (!obj.distanceLightYears.isNaN()) Detail(stringResource(R.string.photo_target_distance, distanceText(obj.distanceLightYears)))
                 if (obj.sizeArcmin > 0) Detail(stringResource(R.string.photo_target_size, obj.sizeArcmin.roundToInt()))
                 val fill = Exposure.focalToFill(camera, obj.sizeArcmin)
                 if (fill != null) {
@@ -218,6 +241,17 @@ private fun TargetRow(
             }
         }
     }
+}
+
+/** "23 miljoner ljusår" eller "1 300 ljusår", två värdesiffror. */
+@Composable
+private fun distanceText(lightYears: Double): String {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val step = Math.pow(10.0, kotlin.math.floor(kotlin.math.log10(lightYears)) - 1)
+    val rounded = kotlin.math.round(lightYears / step) * step
+    val format = java.text.NumberFormat.getInstance(locale).apply { maximumFractionDigits = 1 }
+    return if (rounded >= 1_000_000) stringResource(R.string.photo_distance_mly, format.format(rounded / 1_000_000))
+    else stringResource(R.string.photo_distance_ly, format.format(rounded))
 }
 
 @Composable

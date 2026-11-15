@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.stellidex.app.photo.ClearNightWorker
 import com.stellidex.app.photo.PhotoScreen
 import com.stellidex.app.photo.PhotoViewModel
 import com.stellidex.app.sky.SkyScreen
@@ -35,6 +36,15 @@ import com.stellidex.app.ui.SkyMotion
 import com.stellidex.app.ui.StellidexTheme
 
 class MainActivity : ComponentActivity() {
+
+    /** true när appen öppnats från notisen om en klar natt. */
+    private val openTonight = mutableStateOf(false)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(ClearNightWorker.EXTRA_OPEN_TONIGHT, false)) openTonight.value = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Rita under systemfälten (klocka, navigering) så att himlen går kant-i-kant.
@@ -47,6 +57,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val app = application as StellidexApp
+        openTonight.value = intent?.getBooleanExtra(ClearNightWorker.EXTRA_OPEN_TONIGHT, false) == true
         setContent {
             StellidexTheme {
                 // Appens språk följer systemet (eller valet i inställningarna).
@@ -58,6 +69,9 @@ class MainActivity : ComponentActivity() {
                 // Fotoläget läggs ovanpå himlen i stället för att ersätta den: himlen ligger kvar (bara
                 // pausad), så att den är där direkt när man stänger – utan att byggas upp på nytt.
                 var photoOpen by rememberSaveable { mutableStateOf(false) }
+                // Från notisen om en klar natt: fotoläget öppnas på I natt.
+                val fromNotification by openTonight
+                LaunchedEffect(fromNotification) { if (fromNotification) photoOpen = true }
                 var photoFrom by remember { mutableStateOf(Offset.Unspecified) }
                 val progress = remember { Animatable(if (photoOpen) 1f else 0f) }
                 LaunchedEffect(photoOpen) {
@@ -74,6 +88,13 @@ class MainActivity : ComponentActivity() {
                         // Varje gång sidan öppnas börjar den på i natt (men inte när skärmen vrids).
                         var opened by rememberSaveable { mutableStateOf(false) }
                         LaunchedEffect(Unit) { if (!opened) { photoViewModel.showTonight(); opened = true } }
+                        LaunchedEffect(fromNotification) {
+                            if (fromNotification) {
+                                photoViewModel.showTonight()
+                                photoViewModel.selectTab(com.stellidex.app.photo.PhotoTab.TONIGHT)
+                                openTonight.value = false
+                            }
+                        }
                         BackHandler(enabled = photoOpen) { photoOpen = false }
                         // Sidan sväller ut ur fotoknappen som gelé: lite mer på höjden än på bredden, så
                         // att den gungar till när fjädern går förbi och tillbaka.

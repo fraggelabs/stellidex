@@ -434,7 +434,6 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 andromedaLabel = viewModel.andromedaLabel,
                 deepSkyLabels = viewModel.deepSkyLabels,
                 deepSkyTypes = viewModel.deepSkyTypes,
-                deepSkyNamed = viewModel::hasOwnName,
                 satellites = satellites,
                 compassShort = compassShort,
                 selection = selection,
@@ -770,10 +769,10 @@ private fun findNearest(
     val andromeda = viewModel.andromedaLabel
     if (galaxy && distanceDp(andromeda, at, camera, density) < BODY_TOUCH_RADIUS_DP) return andromeda.obj
     if (galaxy) {
-        // Messier-objekten: bara de som syns (de utan eget namn först när man zoomat in).
-        val zoomedIn = camera.fovDeg < 45f
+        // Messier-objekten: bara de som syns vid den här zoomen.
+        val limit = deepSkyLimitMagnitude(camera.fovDeg)
         val dso = viewModel.deepSkyLabels
-            .filter { zoomedIn || viewModel.hasOwnName(it) }
+            .filter { it.magnitude <= limit }
             .minByOrNull { distanceDp(it, at, camera, density) }
         if (dso != null && distanceDp(dso, at, camera, density) < STAR_TOUCH_RADIUS_DP) return dso.obj
     }

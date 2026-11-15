@@ -38,6 +38,9 @@ class StellidexApp : Application() {
     /** Fotoläget: vald kamera, brännvidd och bländare. */
     val camera: com.stellidex.data.CameraSettings by lazy { com.stellidex.data.CameraSettings(this, applicationScope) }
 
+    /** Notiser om klara, mörka nätter (fotoläget). */
+    val clearNightAlerts: com.stellidex.data.ClearNightAlerts by lazy { com.stellidex.data.ClearNightAlerts(this, applicationScope) }
+
     /** Fotoläget: molnprognos från SMHI. */
     val clouds: com.stellidex.data.CloudRepository by lazy { com.stellidex.data.CloudRepository(this) }
 

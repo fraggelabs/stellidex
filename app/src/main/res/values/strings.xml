@@ -100,12 +100,12 @@
     <string name="about_places">Places</string>
     <string name="about_places_body">Place names and time zones from GeoNames.</string>
     <string name="about_messier">Photo mode targets</string>
-    <string name="about_messier_body">The Messier catalogue from NASA HEASARC.</string>
+    <string name="about_messier_body">The Messier catalogue from NASA HEASARC. Distances from Wikipedia.</string>
     <string name="about_clouds">Cloud forecast</string>
     <string name="about_clouds_body">The cloud forecast in photo mode comes from SMHI.</string>
     <string name="about_privacy">Your data</string>
     <string name="about_privacy_location">Your location stays on the phone. It is only used to work out the sky, and the app does not pass it on.</string>
-    <string name="about_privacy_network">The app only goes online to download satellite orbits from CelesTrak and, in photo mode, the cloud forecast from SMHI. CelesTrak gets no location and no ID. SMHI gets your location rounded to about a kilometre, and no ID.</string>
+    <string name="about_privacy_network">The app only goes online to download satellite orbits from CelesTrak and, in photo mode, the cloud forecast from SMHI. CelesTrak gets no location and no ID. SMHI gets your location rounded to about a kilometre, and no ID. If you turn on clear-night notifications, this also happens a few times in the afternoon and evening.</string>
     <string name="about_privacy_none">No account, no tracking, no ads.</string>
     <string name="about_licenses">Licence texts</string>
     <string name="about_licenses_body">Built with Kotlin, Jetpack Compose and AndroidX by JetBrains and Google, and OkHttp by Square.</string>
@@ -230,4 +230,14 @@
     <string name="photo_camera_moon_phone">Tap the moon on screen and lower the brightness until the craters show.</string>
     <string name="photo_target_show">Show in the sky</string>
     <string name="sheet_more_hint">Pull up for picture and facts</string>
+    <string name="alerts_toggle">Tell me when it clears</string>
+    <string name="alerts_explain">A notification in the afternoon when SMHI forecasts at least two clear hours during the best time of the night. At most one a night, and Nordic countries only.</string>
+    <string name="alerts_channel">Clear nights</string>
+    <string name="alerts_channel_description">When it gets clear and dark enough to photograph the night sky.</string>
+    <string name="alerts_title">Clear and dark tonight</string>
+    <string name="alerts_text">Clear skies %1$s–%2$s according to SMHI. Good for stars and the Milky Way.</string>
+    <string name="photo_filter_label">Show</string>
+    <string name="photo_target_distance">Distance: %1$s.</string>
+    <string name="photo_distance_ly">%1$s light-years</string>
+    <string name="photo_distance_mly">%1$s million light-years</string>
 </resources>
