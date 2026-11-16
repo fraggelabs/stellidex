@@ -37,12 +37,19 @@ import com.stellidex.app.ui.StellidexTheme
 
 class MainActivity : ComponentActivity() {
 
-    /** true när appen öppnats från notisen om en klar natt. */
-    private val openTonight = mutableStateOf(false)
+    /** Fliken fotoläget ska öppnas på när appen öppnats från en notis, annars null. */
+    private val openTab = mutableStateOf<com.stellidex.app.photo.PhotoTab?>(null)
+
+    private fun tabFrom(intent: android.content.Intent?): com.stellidex.app.photo.PhotoTab? = when {
+        intent == null -> null
+        intent.getBooleanExtra(com.stellidex.app.photo.EventsWorker.EXTRA_OPEN_EVENTS, false) -> com.stellidex.app.photo.PhotoTab.EVENTS
+        intent.getBooleanExtra(ClearNightWorker.EXTRA_OPEN_TONIGHT, false) -> com.stellidex.app.photo.PhotoTab.TONIGHT
+        else -> null
+    }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(ClearNightWorker.EXTRA_OPEN_TONIGHT, false)) openTonight.value = true
+        tabFrom(intent)?.let { openTab.value = it }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,7 +64,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val app = application as StellidexApp
-        openTonight.value = intent?.getBooleanExtra(ClearNightWorker.EXTRA_OPEN_TONIGHT, false) == true
+        openTab.value = tabFrom(intent)
         setContent {
             StellidexTheme {
                 // Appens språk följer systemet (eller valet i inställningarna).
@@ -69,9 +76,9 @@ class MainActivity : ComponentActivity() {
                 // Fotoläget läggs ovanpå himlen i stället för att ersätta den: himlen ligger kvar (bara
                 // pausad), så att den är där direkt när man stänger – utan att byggas upp på nytt.
                 var photoOpen by rememberSaveable { mutableStateOf(false) }
-                // Från notisen om en klar natt: fotoläget öppnas på I natt.
-                val fromNotification by openTonight
-                LaunchedEffect(fromNotification) { if (fromNotification) photoOpen = true }
+                // Från en notis: fotoläget öppnas på I natt (klar natt) eller Händelser.
+                val fromNotification by openTab
+                LaunchedEffect(fromNotification) { if (fromNotification != null) photoOpen = true }
                 var photoFrom by remember { mutableStateOf(Offset.Unspecified) }
                 val progress = remember { Animatable(if (photoOpen) 1f else 0f) }
                 LaunchedEffect(photoOpen) {
@@ -89,10 +96,10 @@ class MainActivity : ComponentActivity() {
                         var opened by rememberSaveable { mutableStateOf(false) }
                         LaunchedEffect(Unit) { if (!opened) { photoViewModel.showTonight(); opened = true } }
                         LaunchedEffect(fromNotification) {
-                            if (fromNotification) {
+                            fromNotification?.let { tab ->
                                 photoViewModel.showTonight()
-                                photoViewModel.selectTab(com.stellidex.app.photo.PhotoTab.TONIGHT)
-                                openTonight.value = false
+                                photoViewModel.selectTab(tab)
+                                openTab.value = null
                             }
                         }
                         BackHandler(enabled = photoOpen) { photoOpen = false }
@@ -113,7 +120,9 @@ class MainActivity : ComponentActivity() {
                                 clip = p < 1f
                             },
                         ) {
-                            PhotoScreen(photoViewModel, onClose = { photoOpen = false }, onShowOnSky = { id -> skyViewModel.showOnSky(id); photoOpen = false })
+                            PhotoScreen(photoViewModel, onClose = { photoOpen = false }, onShowOnSky = { id -> skyViewModel.showOnSky(id); photoOpen = false },
+                                onShowPass = { millis -> skyViewModel.showIssAt(millis); photoOpen = false },
+                            )
                         }
                     }
                 }

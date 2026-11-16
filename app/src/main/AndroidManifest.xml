@@ -33,6 +33,9 @@
             </intent-filter>
         </activity>
 
+        <!-- Alarmet tio minuter före en ISS-passage (händelsenotiserna). -->
+        <receiver android:name=".photo.IssPassReceiver" android:exported="false" />
+
         <!-- Snabbare start: Emoji2 startar annars sig själv vid varje appstart, men appen visar
              inga emoji. -->
         <provider

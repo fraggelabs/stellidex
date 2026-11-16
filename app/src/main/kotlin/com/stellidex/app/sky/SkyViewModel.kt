@@ -148,6 +148,13 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
 
     /** Fotoläget: välj ett Messier-objekt, så att himlen pekar ut det. */
+    /** Från fotolägets Händelser: himlen visar tiden för en ISS-passage, med ISS utpekad. */
+    fun showIssAt(millis: Long) {
+        if (!app.layers.layers.value.iss) app.layers.update { it.copy(iss = true) }
+        setSkyTime(millis)
+        select(SkyObject.Satellite(ISS_NORAD_ID))
+    }
+
     fun showOnSky(id: String) {
         select(if (id == "M31") SkyObject.AndromedaGalaxy else SkyObject.DeepSky(id))
     }

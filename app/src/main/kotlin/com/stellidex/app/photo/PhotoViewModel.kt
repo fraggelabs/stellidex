@@ -27,6 +27,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+/** Händelser-fliken: norrsken, ISS och meteorsvärmar. */
+class PhotoEvents(
+    val computedMillis: Long,
+    val location: com.stellidex.astro.GeoLocation,
+    val kpNeeded: Double,
+    /** Kp-prognosen, eller null om den aldrig gått att hämta. */
+    val kp: com.stellidex.data.KpForecast?,
+    val auroraNights: List<com.stellidex.astro.AuroraNight>,
+    /** Synliga ISS-passager, eller null om banan saknas. */
+    val passes: List<com.stellidex.astro.SatellitePass>?,
+    val showers: List<com.stellidex.astro.ShowerPeak>,
+)
+
 /** Det sidan visar för en natt. */
 class PhotoNight(
     val plan: NightPlan,
@@ -95,6 +108,29 @@ class PhotoViewModel(private val app: StellidexApp, language: String) : ViewMode
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val _events = MutableStateFlow<PhotoEvents?>(null)
+
+    /** Händelserna, räknade först när fliken visas (och på nytt efter tio minuter eller ny plats). */
+    val events: StateFlow<PhotoEvents?> = _events
+
+    private var eventsJob: kotlinx.coroutines.Job? = null
+
+    private fun refreshEvents() {
+        if (_tab.value != PhotoTab.EVENTS) return
+        val geo = app.locations.location.value.geo
+        val last = _events.value
+        if (last != null && last.location == geo && System.currentTimeMillis() - last.computedMillis < EVENTS_MAX_AGE) return
+        if (eventsJob?.isActive == true) return
+        eventsJob = viewModelScope.launch { _events.value = computeEvents(app, geo) }
+    }
+
+    val eventAlerts: StateFlow<Set<com.stellidex.data.EventAlert>> = app.eventAlerts.enabled
+
+    fun setEventAlert(alert: com.stellidex.data.EventAlert, on: Boolean) {
+        app.eventAlerts.set(alert, on)
+        EventsWorker.schedule(app, app.eventAlerts.enabled.value.isNotEmpty())
+    }
+
     private val _clouds = MutableStateFlow<CloudForecast?>(null)
 
     /** Molnprognosen för platsen, eller null medan den hämtas. */
@@ -102,8 +138,9 @@ class PhotoViewModel(private val app: StellidexApp, language: String) : ViewMode
 
     init {
         viewModelScope.launch {
-            app.locations.location.map { it.geo }.distinctUntilChanged().collect { refreshClouds() }
+            app.locations.location.map { it.geo }.distinctUntilChanged().collect { refreshClouds(); refreshEvents() }
         }
+        viewModelScope.launch { _tab.collect { refreshEvents() } }
     }
 
     /** Hämtar molnen på nytt (prognosen sparas en timme, så ofta blir det inget anrop). */
@@ -119,6 +156,7 @@ class PhotoViewModel(private val app: StellidexApp, language: String) : ViewMode
     fun showTonight() {
         offset.value = 0
         refreshClouds()
+        refreshEvents()
     }
 
     fun step(days: Int) {
@@ -143,5 +181,26 @@ class PhotoViewModel(private val app: StellidexApp, language: String) : ViewMode
 
     companion object {
         const val MAX_NIGHTS_AHEAD = 30
+        private const val EVENTS_MAX_AGE = 10 * 60_000L
+
+        /** Räknar ut händelserna för platsen (hämtar Kp och ISS-banan vid behov). */
+        suspend fun computeEvents(app: StellidexApp, geo: com.stellidex.astro.GeoLocation): PhotoEvents {
+            val kp = app.spaceWeather.kp()
+            val iss = app.satellites.load(com.stellidex.data.SatelliteGroup.ISS).firstOrNull()
+            return withContext(Dispatchers.Default) {
+                val now = System.currentTimeMillis()
+                val tonight = NightPlanner.tonight(now, geo)
+                PhotoEvents(
+                    computedMillis = now,
+                    location = geo,
+                    kpNeeded = com.stellidex.astro.Aurora.kpNeeded(geo),
+                    kp = kp,
+                    auroraNights = com.stellidex.astro.Aurora.nights(kp?.periods.orEmpty(), geo, tonight),
+                    passes = iss?.let { com.stellidex.astro.SatellitePasses.visible(com.stellidex.astro.Sgp4(it), geo, now - 5 * 60_000L, now + 5 * 86_400_000L) }
+                        ?.filter { it.endMillis > now },
+                    showers = com.stellidex.astro.MeteorShowers.upcoming(now, geo),
+                )
+            }
+        }
     }
 }

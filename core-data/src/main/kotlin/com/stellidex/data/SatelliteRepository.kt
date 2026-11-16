@@ -72,6 +72,21 @@ class SatelliteRepository(context: Context, private val scope: CoroutineScope) {
         scope.launch { download(group, file) }
     }
 
+    /**
+     * För bakgrundsjobb och fotoläget: banelementen för [group], hämtade på nytt först om de sparade
+     * är för gamla. Går hämtningen inte blir det de sparade (eller inga).
+     */
+    suspend fun load(group: SatelliteGroup): List<OrbitalElements> = withContext(Dispatchers.IO) {
+        val file = File(directory, group.fileName)
+        val now = System.currentTimeMillis()
+        val fresh = file.exists() && now - file.lastModified() < group.maxAgeMillis
+        if (!fresh && now - (lastAttempt[group] ?: 0L) >= RETRY_AFTER_FAILURE) {
+            lastAttempt[group] = now
+            download(group, file)
+        }
+        if (file.exists()) usable(runCatching { parseCsv(file.readText()) }.getOrDefault(emptyList())) else emptyList()
+    }
+
     private suspend fun download(group: SatelliteGroup, file: File) = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder()

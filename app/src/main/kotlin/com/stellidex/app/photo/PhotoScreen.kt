@@ -80,7 +80,7 @@ import kotlinx.coroutines.delay
  * månen, och raderna under ger månen, Vintergatan och skymningarna.
  */
 @Composable
-fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit, onShowOnSky: (String) -> Unit = {}) {
+fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit, onShowOnSky: (String) -> Unit = {}, onShowPass: (Long) -> Unit = {}) {
     val night by viewModel.night.collectAsStateWithLifecycle()
     val nightMode by viewModel.nightMode.collectAsStateWithLifecycle()
     val tab by viewModel.tab.collectAsStateWithLifecycle()
@@ -88,6 +88,8 @@ fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit, onShowOnSky: (St
     val clouds by viewModel.clouds.collectAsStateWithLifecycle()
     val moonMonth by viewModel.moonMonth.collectAsStateWithLifecycle()
     val alerts by viewModel.alertsEnabled.collectAsStateWithLifecycle()
+    val events by viewModel.events.collectAsStateWithLifecycle()
+    val eventAlerts by viewModel.eventAlerts.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val timeFormat = remember(locale) { android.text.format.DateFormat.getTimeFormat(context) }
@@ -97,6 +99,7 @@ fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit, onShowOnSky: (St
         stringResource(R.string.photo_tab_targets),
         stringResource(R.string.photo_tab_moon),
         stringResource(R.string.photo_tab_camera),
+        stringResource(R.string.photo_tab_events),
     )
     val red by animateFloatAsState(if (nightMode) 1f else 0f, label = "natt")
     val filter = remember(red) { nightRenderEffect(red) }
@@ -148,6 +151,7 @@ fun PhotoScreen(viewModel: PhotoViewModel, onClose: () -> Unit, onShowOnSky: (St
                     }
                     PhotoTab.MOON -> MoonTab(moonMonth, time)
                     PhotoTab.CAMERA -> CameraTab(camera, viewModel::updateCamera, moonIllumination = current.tonightMoonIllumination)
+                    PhotoTab.EVENTS -> EventsTab(events, now, time, eventAlerts, viewModel::setEventAlert, onShowPass)
                 }
             }
         }
