@@ -102,6 +102,21 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
     private class SatelliteInfo(val name: String, val look: SatelliteLook, val dark: Boolean)
     fun setNightMode(on: Boolean) = app.layers.setNightMode(on)
 
+    /** Premium: fotoläget, teman och appikoner. */
+    val premium: StateFlow<Boolean> = app.premium.unlocked
+
+    /** Valt tema och appikon. */
+    val appearance: StateFlow<com.stellidex.data.Appearance> = app.appearance.appearance
+
+    fun setTheme(id: String) = app.appearance.setTheme(id)
+
+    fun setIcon(id: String) {
+        app.appearance.setIcon(id)
+        com.stellidex.app.ui.AppIcons.apply(app, id)
+    }
+
+    fun setTestPremium(on: Boolean) = app.premium.setTestUnlocked(on)
+
     /** Namnetiketter för stjärnbilder (mitt i figuren). */
     val constellationLabels: List<SkyLabel> = constellations.mapIndexed { index, c ->
         val v = unitVector(c.labelRaDeg.toDouble(), c.labelDecDeg.toDouble())
@@ -353,13 +368,17 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
     suspend fun useDeviceLocation(): Boolean = app.locations.useDeviceLocation()
 
-    suspend fun prefersApproximateLocation(): Boolean = app.locations.prefersApproximate()
+    suspend fun prefersPlace(): Boolean = app.locations.prefersPlace()
 
-    fun useApproximateLocation() {
-        viewModelScope.launch { app.locations.useApproximateLocation() }
+    fun usePlace(place: com.stellidex.catalog.Place) {
+        viewModelScope.launch { app.locations.usePlace(place) }
     }
 
+    suspend fun searchPlaces(query: String) = app.locations.searchPlaces(query)
+
     fun hasLocationPermission(): Boolean = app.locations.hasPermission()
+
+    fun checkLocationPermission() = app.locations.checkPermission()
 
     /**
      * Faktan i faktarutan, i samma ordning för allt av samma slag:

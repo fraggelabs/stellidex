@@ -61,6 +61,10 @@ class SkyRenderer(
     var showGalaxy: Boolean = true
 
     /** Vintergatans band på himlen. */
+    /** Temats färger för himlen och stjärnbildslinjerna. */
+    @Volatile
+    var palette: SkyPalette = SkyPalette.DEFAULT
+
     @Volatile
     var showMilkyWay: Boolean = true
 
@@ -208,7 +212,7 @@ class SkyRenderer(
 
     override fun onDrawFrame(gl: GL10?) {
         val night = nightMode
-        GLES30.glClearColor(lerp(ZENITH[0], 0.035f, night), lerp(ZENITH[1], 0f, night), lerp(ZENITH[2], 0f, night), 1f)
+        GLES30.glClearColor(lerp(palette.zenith[0], 0.035f, night), lerp(palette.zenith[1], 0f, night), lerp(palette.zenith[2], 0f, night), 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
 
         val scene = scene ?: return
@@ -250,9 +254,10 @@ class SkyRenderer(
         setMatrix(flatProgram, "uToEye", equatorialToEye)
         GLES30.glUniform2f(uniform(flatProgram, "uHalf"), halfX, halfY)
         GLES30.glBindVertexArray(lineVao)
-        val r = lerp(0.663f, 0.56f, night) // #A9A6E8
-        val g = lerp(0.651f, 0.16f, night)
-        val b = lerp(0.910f, 0.13f, night)
+        val line = palette.line
+        val r = lerp(line[0], 0.56f, night)
+        val g = lerp(line[1], 0.16f, night)
+        val b = lerp(line[2], 0.13f, night)
         val color = uniform(flatProgram, "uColor")
 
         // Skenet: breda, nästan genomskinliga linjer bakom de upptonade figurerna.
@@ -288,6 +293,7 @@ class SkyRenderer(
         GLES30.glUniform1f(uniform(starProgram, "uLimitMag"), limitingMagnitude(fovDeg))
         GLES30.glUniform1f(uniform(starProgram, "uDp"), density)
         GLES30.glUniform1f(uniform(starProgram, "uNight"), night)
+        GLES30.glUniform1f(uniform(starProgram, "uWhiteStars"), if (palette.whiteStars) 1f else 0f)
         GLES30.glBindVertexArray(starVao)
         GLES30.glDrawArrays(GLES30.GL_POINTS, 0, catalog.size)
     }
@@ -366,11 +372,11 @@ class SkyRenderer(
         GLES30.glUniform2f(uniform(domeProgram, "uHalf"), halfX, halfY)
         GLES30.glUniform3f(
             uniform(domeProgram, "uZenith"),
-            lerp(ZENITH[0], 0.035f, night), lerp(ZENITH[1], 0f, night), lerp(ZENITH[2], 0f, night),
+            lerp(palette.zenith[0], 0.035f, night), lerp(palette.zenith[1], 0f, night), lerp(palette.zenith[2], 0f, night),
         )
         GLES30.glUniform3f(
             uniform(domeProgram, "uHorizon"),
-            lerp(HORIZON[0], 0.09f, night), lerp(HORIZON[1], 0f, night), lerp(HORIZON[2], 0f, night),
+            lerp(palette.horizon[0], 0.09f, night), lerp(palette.horizon[1], 0f, night), lerp(palette.horizon[2], 0f, night),
         )
         // Vintergatan i samma ritning: kupolens lokala riktning vrids tillbaka till himmelskoordinater.
         val scene = scene
@@ -639,9 +645,6 @@ class SkyRenderer(
         private const val PLANET_SIZE_REFERENCE_MAG = 6.5f
         private const val BASE_LINE_ALPHA = 0.30f
         private const val HIGHLIGHT_FADE_SECONDS = 0.5f
-        /** Himlens färg rakt upp och vid horisonten (röd, grön, blå). */
-        private val ZENITH = floatArrayOf(0.047f, 0.047f, 0.141f) // #0C0C24, skymningsviolett
-        private val HORIZON = floatArrayOf(0.184f, 0.176f, 0.400f) // #2F2D66
         private const val MAX_POINT_SIZE = 512f
         /** Hur starkt Vintergatan lyser: ett svagt band, som en mörk natt på landet. */
         private const val MILKY_WAY_STRENGTH = 0.32f

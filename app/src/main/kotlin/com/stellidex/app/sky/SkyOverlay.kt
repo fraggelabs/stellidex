@@ -251,7 +251,8 @@ fun SkyOverlay(
                     SolarBody.MOON -> maxOf(0.9f * camera.pixelsPerDegree, 8.dp.toPx())
                     else -> 0f
                 }
-                label(body, SkyLabelStyles.Wanderer, "w", SkyColors.Wanderer, centered = false, offsetPx = maxOf(14.dp.toPx(), disc + 8.dp.toPx()))
+                val bodyColor = if ((body.obj as? SkyObject.Body)?.body == SolarBody.MOON) SkyColors.Moon else SkyColors.Wanderer
+                label(body, SkyLabelStyles.Wanderer, "w", bodyColor, centered = false, offsetPx = maxOf(14.dp.toPx(), disc + 8.dp.toPx()))
             }
         }
         if (layers.stars) {
@@ -294,8 +295,10 @@ fun SkyOverlay(
                 if (point[0] < -20f || point[0] > size.width + 20f || point[1] < -20f || point[1] > size.height + 20f) continue
                 val at = Offset(point[0], point[1])
                 val faded = if (camera.isBelowHorizon(dso.x, dso.y, dso.z)) 0.38f else 1f
-                drawDeepSkyMark(at, deepSkyTypes[(dso.obj as SkyObject.DeepSky).id], DEEP_SKY_COLOR.copy(alpha = 0.8f * faded))
-                label(dso, SkyLabelStyles.Star, "d", DEEP_SKY_COLOR.copy(alpha = 0.75f), centered = false, offsetPx = 13.dp.toPx())
+                val dsoType = deepSkyTypes[(dso.obj as SkyObject.DeepSky).id]
+                val dsoColor = deepSkyColor(dsoType)
+                drawDeepSkyMark(at, dsoType, dsoColor.copy(alpha = 0.8f * faded))
+                label(dso, SkyLabelStyles.Star, "d", dsoColor.copy(alpha = 0.75f), centered = false, offsetPx = 13.dp.toPx())
             }
         }
         if (layers.constellationNames) {
@@ -324,6 +327,14 @@ fun SkyOverlay(
 }
 
 /** Messier-objektens färg: ett svalt, ljust blåviolett – skiljer dem från stjärnornas vita. */
+/** Galaxer, nebulosor och stjärnhopar: svagt blåvita, eller sortens egen färg i den färgkodade himlen. */
+private fun deepSkyColor(type: com.stellidex.astro.DeepSkyType?): Color = when {
+    !com.stellidex.app.ui.ThemeState.current.colorCoded -> DEEP_SKY_COLOR
+    type == com.stellidex.astro.DeepSkyType.GALAXY -> SkyColors.Galaxy
+    type == com.stellidex.astro.DeepSkyType.NEBULA -> SkyColors.Nebula
+    else -> SkyColors.Cluster
+}
+
 private val DEEP_SKY_COLOR = Color(0xFFC3CBFF)
 
 /**
@@ -393,7 +404,7 @@ private fun DrawScope.drawReticle(center: Offset, appear: Float, lock: Float, lo
     // Själva ringen: matt gelé, ljusare upptill och djupare mint nertill. Ingen glans.
     drawOval(
         Brush.verticalGradient(
-            listOf(Color(0xFFCBF7E8).copy(alpha = alpha), SkyColors.Aurora.copy(alpha = alpha), Color(0xFF4FA88F).copy(alpha = alpha)),
+            listOf(SkyColors.AuroraTop.copy(alpha = alpha), SkyColors.Aurora.copy(alpha = alpha), androidx.compose.ui.graphics.lerp(SkyColors.Aurora, SkyColors.Dusk, 0.35f).copy(alpha = alpha)),
             startY = oval.top - ring,
             endY = oval.bottom + ring,
         ),
@@ -463,7 +474,7 @@ private fun DrawScope.drawGuideArrow(area: Rect, dx: Float, dy: Float, pulse: Fl
     }) {
         // Matt gelé: ljusare längs ena sidan och djupare mint längs den andra, ingen glans.
         val body = Brush.verticalGradient(
-            listOf(Color(0xFFCBF7E8), SkyColors.Aurora, Color(0xFF4FA88F)),
+            listOf(SkyColors.AuroraTop, SkyColors.Aurora, androidx.compose.ui.graphics.lerp(SkyColors.Aurora, SkyColors.Dusk, 0.35f)),
             startY = -halfHead,
             endY = halfHead,
         )

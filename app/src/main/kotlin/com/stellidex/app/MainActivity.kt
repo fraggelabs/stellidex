@@ -10,6 +10,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,8 +65,15 @@ class MainActivity : ComponentActivity() {
         }
 
         val app = application as StellidexApp
+        // Temat och köpstatusen läses innan första bilden, så att appen inte blinkar i standardtemat.
+        kotlinx.coroutines.runBlocking { app.appearance.ready(); app.premium.ready() }
+        com.stellidex.app.ui.ThemeState.current = com.stellidex.app.ui.ThemeState.resolve(app.appearance.appearance.value.themeId, app.premium.unlocked.value)
         openTab.value = tabFrom(intent)
         setContent {
+            val appearance by app.appearance.appearance.collectAsState()
+            val premium by app.premium.unlocked.collectAsState()
+            val theme = com.stellidex.app.ui.ThemeState.resolve(appearance.themeId, premium)
+            androidx.compose.runtime.SideEffect { com.stellidex.app.ui.ThemeState.current = theme }
             StellidexTheme {
                 // Appens språk följer systemet (eller valet i inställningarna).
                 val language = LocalConfiguration.current.locales[0].language

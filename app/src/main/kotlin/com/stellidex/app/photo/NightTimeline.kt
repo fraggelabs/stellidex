@@ -265,13 +265,13 @@ private val CLOUD = Color(0xFFE4E1FA)
 private const val LANES_HEIGHT = 32 + 10 + 24 + 10 + 24 + 28
 
 /** Dagsljus: en ljusare ton av gelén. */
-private val DAY = Color(0xFF6A6DB8)
+private val DAY: Color get() = androidx.compose.ui.graphics.lerp(SkyColors.JellyTop, SkyColors.Muted, 0.45f)
 
 /** Himlens ton när solen är ungefär 12° under horisonten (nautisk skymning slut). */
-private val DUSK_END = Color(0xFF34356A)
+private val DUSK_END: Color get() = SkyColors.JellyInnerTop
 
 /** Helt mörkt: djupare än skymningsytan. */
-private val DARK = Color(0xFF0E0E26)
+private val DARK: Color get() = androidx.compose.ui.graphics.lerp(SkyColors.Shadow, SkyColors.Dusk, 0.25f)
 
 /** Spåret under månen och bästa tiden. */
 private val TRACK = Color(0x33000000)

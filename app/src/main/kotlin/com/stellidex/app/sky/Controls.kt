@@ -92,8 +92,8 @@ fun CompassButton(heading: () -> Float, words: List<String>, following: Boolean,
     val headingDeg = heading()
     val word = words[((headingDeg / 45f).roundToInt() % 8 + 8) % 8]
     val interaction = remember { MutableInteractionSource() }
-    val top by animateColorAsState(if (following) Color(0xFF3F6E69) else SkyColors.JellyTop, label = "topp")
-    val bottom by animateColorAsState(if (following) Color(0xFF2B4D52) else SkyColors.JellyBottom, label = "botten")
+    val top by animateColorAsState(if (following) androidx.compose.ui.graphics.lerp(SkyColors.JellyTop, SkyColors.Aurora, 0.3f) else SkyColors.JellyTop, label = "topp")
+    val bottom by animateColorAsState(if (following) androidx.compose.ui.graphics.lerp(SkyColors.JellyBottom, SkyColors.Aurora, 0.18f) else SkyColors.JellyBottom, label = "botten")
     val iconTint by animateColorAsState(if (following) SkyColors.Aurora else SkyColors.OnSurfaceVariant, label = "ikon")
     Row(
         modifier
@@ -136,8 +136,8 @@ fun CompassButton(heading: () -> Float, words: List<String>, following: Boolean,
 /** Strömbrytare i gelé: nedsänkt spår, en glansig kula som studsar över och spåret fylls med mint. */
 @Composable
 fun JellySwitch(checked: Boolean, modifier: Modifier = Modifier) {
-    val trackTop by animateColorAsState(if (checked) Color(0xFF5FB8A0) else Color(0xFF26274F), label = "spår")
-    val trackBottom by animateColorAsState(if (checked) SkyColors.Aurora else Color(0xFF303160), label = "spår2")
+    val trackTop by animateColorAsState(if (checked) androidx.compose.ui.graphics.lerp(SkyColors.Aurora, SkyColors.JellyBottom, 0.25f) else androidx.compose.ui.graphics.lerp(SkyColors.Dusk, SkyColors.JellyBottom, 0.4f), label = "spår")
+    val trackBottom by animateColorAsState(if (checked) SkyColors.Aurora else SkyColors.JellyBottom, label = "spår2")
     val thumbX by animateDpAsState(if (checked) 22.dp else 2.dp, SkyMotion.wobble(), label = "kula")
     Box(
         modifier
@@ -149,7 +149,7 @@ fun JellySwitch(checked: Boolean, modifier: Modifier = Modifier) {
             Modifier
                 .offset(x = thumbX)
                 .size(28.dp)
-                .jelly(CircleShape, top = Color(0xFFF4F2FF), bottom = Color(0xFFC9C5F5), elevation = 4.dp, sheen = false),
+                .jelly(CircleShape, top = SkyColors.OnSurface, bottom = SkyColors.OnSurfaceVariant, elevation = 4.dp, sheen = false),
         )
     }
 }

@@ -37,9 +37,10 @@ class PlaceIndex(val places: List<Place>) {
 
     /**
      * Söker efter orter. Träffar där namnet börjar med söktexten kommer först, sedan där ett ord i
-     * namnet börjar med den ("york" hittar "New York"). Inom varje grupp kommer större orter först.
+     * namnet börjar med den ("york" hittar "New York"). Inom varje grupp kommer orter i
+     * [preferCountry] först (telefonens land), sedan större orter före mindre.
      */
-    fun search(query: String, limit: Int = 25): List<PlaceMatch> {
+    fun search(query: String, limit: Int = 25, preferCountry: String? = null): List<PlaceMatch> {
         val q = normalizeForSearch(query)
         if (q.isEmpty()) return emptyList()
 
@@ -50,7 +51,7 @@ class PlaceIndex(val places: List<Place>) {
             var bestDisplay = ""
             for ((key, display) in keys[i]) {
                 val rank = when {
-                    key == q -> 0
+                    key == q -> 1 // exakt träff räknas som början: större orter först ("malm" ger Malmö före Malm)
                     key.startsWith(q) -> 1
                     key.contains(" $q") || key.contains("-$q") -> 2
                     else -> continue
@@ -64,7 +65,11 @@ class PlaceIndex(val places: List<Place>) {
             if (bestRank != Int.MAX_VALUE) hits += Hit(i, bestRank, bestDisplay)
         }
         return hits
-            .sortedWith(compareBy<Hit> { it.rank }.thenByDescending { places[it.index].population })
+            .sortedWith(
+                compareBy<Hit> { it.rank }
+                    .thenBy { if (preferCountry != null && places[it.index].countryCode.equals(preferCountry, ignoreCase = true)) 0 else 1 }
+                    .thenByDescending { places[it.index].population },
+            )
             .take(limit)
             .map { PlaceMatch(places[it.index], it.display) }
     }

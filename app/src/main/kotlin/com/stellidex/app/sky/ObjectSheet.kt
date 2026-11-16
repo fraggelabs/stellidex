@@ -203,7 +203,7 @@ fun ObjectChip(details: ObjectDetails, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             // Ett litet upphöjt gelé-piller, som förslagen i sökpanelen.
-            .jelly(RoundedCornerShape(SkyShapes.Chip), top = Color(0xFF5354A0), bottom = SkyColors.Chip, elevation = 3.dp, sheen = false)
+            .jelly(RoundedCornerShape(SkyShapes.Chip), top = androidx.compose.ui.graphics.lerp(SkyColors.Chip, SkyColors.OnChip, 0.12f), bottom = SkyColors.Chip, elevation = 3.dp, sheen = false)
             .height(32.dp)
             .padding(start = 12.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -32,51 +32,61 @@ import com.stellidex.app.R
  * på eller valt, och planetguld som bara används för sol, måne och planeter ute på himlen.
  */
 object SkyColors {
+    // Alla färger läses ur det valda temat ([ThemeState]), så att appen byter färg direkt.
+    private val t get() = ThemeState.current
+
     /** Djupaste ytan (inställningssidan, under arket). */
-    val Dusk = Color(0xFF1C1D3F)
+    val Dusk: Color get() = t.dusk
 
     /** Gelé: ljusare upptill, mörkare nedtill. Används via [jelly]. */
-    val JellyTop = Color(0xFF3E3F75)
-    val JellyBottom = Color(0xFF2A2B57)
+    val JellyTop: Color get() = t.jellyTop
+    val JellyBottom: Color get() = t.jellyBottom
 
     /** Inre gelé, en nivå ner: faktarader, sökfält. */
-    val JellyInnerTop = Color(0xFF34356A)
-    val JellyInnerBottom = Color(0xFF2B2C5A)
+    val JellyInnerTop: Color get() = t.jellyInnerTop
+    val JellyInnerBottom: Color get() = t.jellyInnerBottom
 
-    /** Norrsken: det som är på eller valt. */
-    val Aurora = Color(0xFF8FE3C9)
-    val OnAurora = Color(0xFF0F2C25)
+    /** Accenten (norrskensmint i standardtemat): det som är på eller valt. */
+    val Aurora: Color get() = t.accent
+    val OnAurora: Color get() = t.onAccent
+    val AuroraTop: Color get() = t.accentTop
 
-    /** Stjärnor och deras namn: vitt med en aning lavendel. */
-    val Star = Color(0xFFECE8F6)
+    /** Stjärnor och deras namn. */
+    val Star: Color get() = t.star
 
     /** Stjärnbildernas namn och linjer. */
-    val Constellation = Color(0xFFA9A6E8)
+    val Constellation: Color get() = t.constellation
 
-    /** Sol, måne och planeter på himlen. */
-    val Wanderer = Color(0xFFF3D79C)
+    /** Sol och planeter på himlen. */
+    val Wanderer: Color get() = t.wanderer
+
+    /** Månen, galaxer, nebulosor och stjärnhopar (egna färger i den färgkodade himlen). */
+    val Moon: Color get() = t.moon
+    val Galaxy: Color get() = t.galaxy
+    val Nebula: Color get() = t.nebula
+    val Cluster: Color get() = t.cluster
 
     /** Satelliter: kallt, isblått vitt – byggt av människor, inte en stjärna eller planet. */
-    val Satellite = Color(0xFFBFE6F5)
+    val Satellite: Color get() = t.satellite
 
-    val OnSurface = Color(0xFFEDEBFC)
-    val OnSurfaceVariant = Color(0xFFC9C5F5)
-    val Muted = Color(0xFF8C89C4)
-    val Divider = Color(0x1FC9C5F5)
+    val OnSurface: Color get() = t.onSurface
+    val OnSurfaceVariant: Color get() = t.onSurfaceVariant
+    val Muted: Color get() = t.muted
+    val Divider: Color get() = t.divider
 
-    /** Liten etikett på gelé ("Planet i Oxen"). */
-    val Chip = Color(0xFF4A4B8E)
-    val OnChip = Color(0xFFE2DFFC)
+    /** Liten etikett på gelé. */
+    val Chip: Color get() = t.chip
+    val OnChip: Color get() = t.onChip
 
-    /** Färgad skugga under gelé – djupt violett i stället för grått. */
-    val Shadow = Color(0xFF0A0A24)
+    /** Färgad skugga under gelé – temats djupaste ton i stället för grått. */
+    val Shadow: Color get() = t.shadow
 
     // Namn som används på flera ställen i appen.
-    val Accent = Aurora
-    val OnAccent = OnAurora
-    val SurfaceHigh = JellyTop
-    val Sheet = Brush.verticalGradient(listOf(JellyTop, JellyBottom, Dusk))
-    val Panel = Brush.verticalGradient(listOf(JellyInnerTop, JellyInnerBottom))
+    val Accent: Color get() = Aurora
+    val OnAccent: Color get() = OnAurora
+    val SurfaceHigh: Color get() = JellyTop
+    val Sheet: Brush get() = Brush.verticalGradient(listOf(JellyTop, JellyBottom, Dusk))
+    val Panel: Brush get() = Brush.verticalGradient(listOf(JellyInnerTop, JellyInnerBottom))
 }
 
 /** Nunito är ett variabelt typsnitt: en fil med alla vikter. Helt rundade ändar, som gelé-formerna. */
@@ -87,13 +97,13 @@ val Nunito = FontFamily(
     },
 )
 
-private val NightSky: ColorScheme = darkColorScheme(
+private fun nightSky(): ColorScheme = darkColorScheme(
     primary = SkyColors.Aurora,
     onPrimary = SkyColors.OnAurora,
-    primaryContainer = Color(0xFF235A4C),
-    onPrimaryContainer = Color(0xFFC4F5E5),
+    primaryContainer = androidx.compose.ui.graphics.lerp(SkyColors.Aurora, SkyColors.Dusk, 0.6f),
+    onPrimaryContainer = SkyColors.AuroraTop,
     secondary = SkyColors.Constellation,
-    onSecondary = Color(0xFF1E1E4A),
+    onSecondary = SkyColors.Dusk,
     secondaryContainer = SkyColors.Chip,
     onSecondaryContainer = SkyColors.OnChip,
     background = SkyColors.Dusk,
@@ -103,12 +113,12 @@ private val NightSky: ColorScheme = darkColorScheme(
     surfaceVariant = SkyColors.JellyInnerTop,
     onSurfaceVariant = SkyColors.OnSurfaceVariant,
     surfaceContainerLowest = SkyColors.Dusk,
-    surfaceContainerLow = Color(0xFF232450),
+    surfaceContainerLow = androidx.compose.ui.graphics.lerp(SkyColors.Dusk, SkyColors.JellyBottom, 0.5f),
     surfaceContainer = SkyColors.JellyBottom,
     surfaceContainerHigh = SkyColors.JellyTop,
-    surfaceContainerHighest = Color(0xFF4A4B85),
+    surfaceContainerHighest = SkyColors.Chip,
     outline = SkyColors.Muted,
-    outlineVariant = Color(0xFF45467E),
+    outlineVariant = SkyColors.Chip,
     error = Color(0xFFFFB4AB),
 )
 
@@ -191,7 +201,7 @@ private val MaterialShapes = Shapes(
 @Composable
 fun StellidexTheme(content: @Composable () -> Unit) {
     MaterialExpressiveTheme(
-        colorScheme = NightSky,
+        colorScheme = nightSky(),
         motionScheme = MotionScheme.expressive(),
         typography = SkyTypography,
         shapes = MaterialShapes,

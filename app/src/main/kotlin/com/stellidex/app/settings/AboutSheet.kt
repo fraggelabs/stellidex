@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -88,7 +89,31 @@ import kotlinx.coroutines.withContext
  * teckenförklaring till himlen: stjärnorna i stjärnvitt, planeterna i guld, satelliterna i isblått.
  */
 @Composable
-fun BoxScope.AboutSheet(visible: Boolean, topInset: androidx.compose.ui.unit.Dp, onClose: () -> Unit) {
+fun BoxScope.AboutSheet(
+    visible: Boolean,
+    topInset: androidx.compose.ui.unit.Dp,
+    onClose: () -> Unit,
+    premium: Boolean = false,
+    onTestPremium: (Boolean) -> Unit = {},
+) {
+    JellySheet(visible, topInset, onClose) {
+        AboutContent(onClose, premium, onTestPremium)
+    }
+}
+
+/**
+ * Ett gelé-ark över himlen: glider upp med svikt, mörkar himlen bakom (ett tryck där stänger), och
+ * går att dra ner för att stänga – från handtaget eller från innehållet när det är rullat till toppen.
+ */
+@Composable
+fun BoxScope.JellySheet(
+    visible: Boolean,
+    topInset: androidx.compose.ui.unit.Dp,
+    onClose: () -> Unit,
+    /** Står still överst medan innehållet rullar (rubrik och stängknapp), eller null. */
+    header: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
     val progress = remember { Animatable(0f) }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(visible) {
@@ -161,6 +186,7 @@ fun BoxScope.AboutSheet(visible: Boolean, topInset: androidx.compose.ui.unit.Dp,
         Modifier
             .align(Alignment.BottomCenter)
             .padding(top = topInset + 24.dp)
+            .imePadding()
             .widthIn(max = 640.dp)
             .fillMaxWidth()
             .fillMaxHeight()
@@ -182,10 +208,19 @@ fun BoxScope.AboutSheet(visible: Boolean, topInset: androidx.compose.ui.unit.Dp,
                     cornerRadius = CornerRadius(h / 2f),
                 )
             }
-            .nestedScroll(connection)
-            .verticalScroll(rememberScrollState()),
     ) {
-        Header(onClose)
+        header?.invoke(this)
+        Column(Modifier.weight(1f).nestedScroll(connection).verticalScroll(rememberScrollState())) {
+            content()
+            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.AboutContent(onClose: () -> Unit, premium: Boolean, onTestPremium: (Boolean) -> Unit) {
+        Header(onClose, premium, onTestPremium)
         Section(stringResource(R.string.about_sources))
         Source(R.drawable.ic_star, SkyColors.Star, R.string.about_stars, R.string.about_stars_body, "CC BY-NC 3.0 IGO" to "https://creativecommons.org/licenses/by-nc/3.0/igo/")
         Source(R.drawable.ic_constellation, SkyColors.Constellation, R.string.about_lines, R.string.about_lines_body, "CC BY-SA" to "https://stellarium.org/")
@@ -208,14 +243,15 @@ fun BoxScope.AboutSheet(visible: Boolean, topInset: androidx.compose.ui.unit.Dp,
         LicenseText(stringResource(R.string.about_license_apache), "Apache License 2.0", "licenses/apache-2.0.txt")
         LicenseText(stringResource(R.string.about_license_mit), "MIT License", "licenses/mit-astronomy-engine.txt")
         LicenseText(stringResource(R.string.about_license_ofl), "SIL Open Font License 1.1", "licenses/ofl-nunito.txt")
-
-        Spacer(Modifier.height(28.dp))
-        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-    }
 }
 
+/**
+ * Rubriken. Testbrytaren för Premium (tills Play Billing finns): tryck sju gånger på versionen.
+ * Ska bort eller bindas till testbyggen före publicering.
+ */
 @Composable
-private fun Header(onClose: () -> Unit) {
+private fun Header(onClose: () -> Unit, premium: Boolean, onTestPremium: (Boolean) -> Unit) {
+    var taps by remember { mutableStateOf(0) }
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
@@ -223,7 +259,19 @@ private fun Header(onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 14.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f).padding(top = 14.dp)) {
             Text("Stellidex", fontFamily = Nunito, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
-            Text(stringResource(R.string.about_version, version), fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight(700), color = SkyColors.Muted)
+            val testOn = stringResource(R.string.premium_test_on)
+            val testOff = stringResource(R.string.premium_test_off)
+            Text(
+                stringResource(R.string.about_version, version), fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight(700), color = SkyColors.Muted,
+                modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    taps++
+                    if (taps >= 7) {
+                        taps = 0
+                        onTestPremium(!premium)
+                        android.widget.Toast.makeText(context, if (!premium) testOn else testOff, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
         }
         JellyButton(R.drawable.ic_close, stringResource(R.string.action_close), onClick = onClose, size = 44.dp)
     }

@@ -30,13 +30,10 @@
     </string-array>
 
     <string name="chip_calibrate">Kalibrera kompassen</string>
-    <string name="chip_default_location">Ungefärlig plats: %1$s</string>
 
     <string name="settings_location">Plats</string>
     <string name="location_device">Använd telefonens plats</string>
     <string name="location_device_off">Platsåtkomst är avstängd. Tryck för att tillåta.</string>
-    <string name="location_approximate">Ungefär %1$s</string>
-    <string name="location_approximate_hint">Gissad utifrån telefonens tidszon. Ortdata från GeoNames</string>
 
     <string name="calibration_title">Kompassen är osäker</string>
     <string name="calibration_body">Rör telefonen i en liggande åtta några gånger, en bit från metall och magneter. Rutan stängs av sig själv när kompassen visar rätt igen.\n\nFortfarande lite fel? Dra i sidled med två fingrar tills kartan stämmer med månen eller en ljus stjärna.</string>
@@ -95,7 +92,7 @@
     <string name="about_satellites">Satelliter</string>
     <string name="about_satellites_body">Banorna hämtas från CelesTrak. Lägena räknas ut med SGP4, efter Vallado, Crawford, Hujsak och Kelso, ”Revisiting Spacetrack Report #3” (2006).</string>
     <string name="about_places">Orter</string>
-    <string name="about_places_body">Ortnamn och tidszoner kommer från GeoNames.</string>
+    <string name="about_places_body">Orterna man kan välja kommer från GeoNames.</string>
     <string name="about_messier">Mål i fotoläget</string>
     <string name="about_messier_body">Messier-katalogen från NASA HEASARC. Avstånden kommer från Wikipedia.</string>
     <string name="about_clouds">Molnprognos</string>
@@ -309,4 +306,67 @@
     <string name="shower_LEO">Leoniderna</string>
     <string name="shower_GEM">Geminiderna</string>
     <string name="shower_URS">Ursiderna</string>
+    <!-- Utseende och Premium -->
+    <string name="settings_appearance">Utseende</string>
+    <string name="appearance_title">Utseende</string>
+    <string name="appearance_intro">Färgerna på himlen och i panelerna. Nattläget är alltid rött.</string>
+    <string name="appearance_themes">Färgteman</string>
+    <string name="appearance_icons">Appikon</string>
+    <string name="appearance_icons_hint">Ikonen på hemskärmen. Det kan ta en stund innan den byts.</string>
+    <string name="appearance_trying">Du provar %1$s</string>
+    <string name="appearance_trying_hint">Temat försvinner när du stänger. Med Premium får du behålla det.</string>
+    <string name="appearance_locked">Ingår i Premium</string>
+    <string name="appearance_legend">Stjärnor vita, planeter guld, månen silver, galaxer rosa, nebulosor orange, stjärnhopar blå och satelliter cyan.</string>
+    <string name="theme_dusk">Skymning</string>
+    <string name="theme_coded">Färgkodad himmel</string>
+    <string name="theme_deepsea">Djuphav</string>
+    <string name="theme_sunset">Solnedgång</string>
+    <string name="theme_graphite">Grafit</string>
+    <string name="theme_aurora">Norrsken</string>
+    <string name="theme_polar">Polarnatt</string>
+    <string name="theme_observatory">Observatorium</string>
+    <string name="theme_rose">Rosé</string>
+    <string name="theme_forest">Skog</string>
+    <string name="icon_dusk">Klassisk</string>
+    <string name="icon_violet">Skymning</string>
+    <string name="icon_deepsea">Djuphav</string>
+    <string name="icon_sunset">Solnedgång</string>
+    <string name="icon_graphite">Grafit</string>
+    <string name="icon_aurora">Norrsken</string>
+    <string name="icon_observatory">Observatorium</string>
+    <string name="premium_title">Stellidex Premium</string>
+    <string name="premium_intro">Ett köp, en gång. Allt nedan låses upp för alltid, på alla dina enheter med samma Google-konto.</string>
+    <string name="premium_photo">Fotoläget</string>
+    <string name="premium_photo_body">Nattens bästa tid, mål, månen, kamerainställningar, norrsken, ISS-passager och meteorsvärmar, med notiser.</string>
+    <string name="premium_themes">Nio färgteman</string>
+    <string name="premium_themes_body">Bland annat en färgkodad himmel där varje sorts objekt har sin egen färg.</string>
+    <string name="premium_icons">Sex appikoner</string>
+    <string name="premium_icons_body">Välj hur Stellidex ser ut på hemskärmen.</string>
+    <string name="premium_buy">Köp Premium</string>
+    <string name="premium_restore">Återställ köp</string>
+    <string name="premium_not_yet">Köpet kopplas in när Stellidex finns på Google Play.</string>
+    <string name="premium_unlocked">Premium är upplåst. Tack!</string>
+    <string name="premium_test_on">Testläge: Premium upplåst</string>
+    <string name="premium_test_off">Testläge: Premium låst</string>
+    <!-- Plats: telefonens plats eller vald ort -->
+    <string name="location_title">Plats</string>
+    <string name="location_why">Himlen ser olika ut beroende på var du står. Platsen stannar i telefonen; till SMHI skickas den bara avrundad till ungefär en kilometer, för molnprognosen.</string>
+    <string name="location_device_active">Telefonens plats används</string>
+    <string name="location_device_failed">Telefonen hittade ingen plats. Slå på platstjänsten, eller välj en ort nedan.</string>
+    <string name="location_or_place">Eller välj en ort</string>
+    <string name="location_search_hint">Sök ort, till exempel Växjö</string>
+    <string name="location_no_match">Ingen ort med det namnet</string>
+    <string name="location_source">Ortdata från GeoNames. Sökningen sker i telefonen.</string>
+    <string name="location_missing_title">Var är du?</string>
+    <string name="location_missing_body">Himlen behöver veta var du står för att stämma.</string>
+    <string name="location_choose_place">Välj ort</string>
+    <string name="location_value_device">Telefonens plats</string>
+    <string name="location_value_none">Ingen plats vald</string>
+    <string name="location_device_unused">Telefonens plats används inte</string>
+    <string name="location_device_tap">Tryck på knappen för att börja använda telefonens plats.</string>
+    <string name="location_device_fetching">Hämtar plats…</string>
+    <string name="location_device_tap_instead">Tryck på knappen för att använda telefonens plats i stället.</string>
+    <string name="location_chosen">Vald ort</string>
+    <string name="location_change_place">Byt ort</string>
+    <string name="location_change">Byt</string>
 </resources>

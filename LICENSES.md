@@ -39,7 +39,7 @@ gång en ny datakälla eller ett nytt bibliotek läggs till.
 ## Underlag för integritetspolicyn
 
 - **Internet** används för satellitbanorna från CelesTrak (sedan etapp 2) och för molnprognosen från SMHI i fotoläget (etapp 3). Förfrågan till CelesTrak innehåller ingen plats och inget id. Förfrågan till SMHI innehåller platsen avrundad till två decimaler (ungefär en kilometer), men inget id. Båda innehåller appens namn (User-Agent) och, som alla anslutningar, telefonens IP-adress. Molnen hämtas när fotoläget öppnas och sparas en timme. Med notiser om klara nätter påslagna (av från början) hämtas de också i bakgrunden, högst var tredje timme mellan 14 och 21. Kp-prognosen från NOAA hämtas när fliken Händelser visas och sparas en timme; förfrågan innehåller ingen plats och inget id. Med händelsenotiser påslagna (av från början) hämtas Kp, ISS-banan och vid behov molnen i bakgrunden, högst var tredje timme. Allt annat fungerar utan nät.
-- **Plats**: ungefärlig plats (`ACCESS_COARSE_LOCATION`), används bara i telefonen för att räkna ut himlen. Skickas ingenstans. Utan behörighet gissas platsen från tidszonen, offline.
+- **Plats**: ungefärlig plats (`ACCESS_COARSE_LOCATION`), används bara i telefonen för att räkna ut himlen. Skickas ingenstans. Utan behörighet väljer man en ort ur den inbyggda ortlistan; sökningen sker offline.
 - Inget konto, ingen analys, inga annonser.
 
 ## Valdes bort

@@ -41,6 +41,12 @@ class StellidexApp : Application() {
     /** Notiser om klara, mörka nätter (fotoläget). */
     val clearNightAlerts: com.stellidex.data.ClearNightAlerts by lazy { com.stellidex.data.ClearNightAlerts(this, applicationScope) }
 
+    /** Stellidex Premium (fotoläget, teman, appikoner). */
+    val premium: com.stellidex.data.Premium by lazy { com.stellidex.data.Premium(this, applicationScope) }
+
+    /** Valt färgtema och appikon. */
+    val appearance: com.stellidex.data.AppearanceSettings by lazy { com.stellidex.data.AppearanceSettings(this, applicationScope) }
+
     /** Fotoläget: Kp-index från NOAA (norrsken). */
     val spaceWeather: com.stellidex.data.SpaceWeatherRepository by lazy { com.stellidex.data.SpaceWeatherRepository(this) }
 

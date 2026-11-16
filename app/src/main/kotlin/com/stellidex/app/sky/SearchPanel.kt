@@ -92,7 +92,7 @@ fun ColumnScope.SearchPanelContent(
             .padding(horizontal = 12.dp)
             .fillMaxWidth()
             .height(48.dp)
-            .jelly(CircleShape, top = Color(0xFF232450), bottom = Color(0xFF2C2D5C), recessed = true)
+            .jelly(CircleShape, top = androidx.compose.ui.graphics.lerp(SkyColors.Dusk, SkyColors.JellyBottom, 0.5f), bottom = SkyColors.JellyBottom, recessed = true)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

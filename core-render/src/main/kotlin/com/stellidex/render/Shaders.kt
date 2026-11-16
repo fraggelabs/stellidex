@@ -54,13 +54,15 @@ void main() {
 precision mediump float;
 in vec4 vColor;
 uniform float uNight;
+uniform float uWhiteStars;
 out vec4 outColor;
 void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;      // 0 i mitten, 1 vid kanten
     float core = 1.0 - smoothstep(0.28, 0.42, d);
     float glow = pow(max(1.0 - d, 0.0), 3.0) * 0.5;
     float a = (core + glow) * vColor.a;
-    vec3 c = mix(vColor.rgb, vec3(1.0), core * 0.5);
+    // Färgkodad himmel: alla stjärnor vita, så att färg betyder sort och inte stjärntyp.
+    vec3 c = mix(mix(vColor.rgb, vec3(0.96), uWhiteStars), vec3(1.0), core * 0.5);
     c = mix(c, vec3(dot(c, vec3(0.45, 0.45, 0.10)), 0.0, 0.0), uNight);
     outColor = vec4(c * a, a);
 }"""

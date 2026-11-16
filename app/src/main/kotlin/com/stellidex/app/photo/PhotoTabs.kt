@@ -128,4 +128,4 @@ fun PhotoTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
 private val MIN_GAP = 18.dp
 
 /** Mintens ljusare topp, så att en mint-yta får samma gelé-toning som de violetta. */
-internal val AURORA_TOP = androidx.compose.ui.graphics.Color(0xFFB4F0DC)
+internal val AURORA_TOP: androidx.compose.ui.graphics.Color get() = SkyColors.AuroraTop

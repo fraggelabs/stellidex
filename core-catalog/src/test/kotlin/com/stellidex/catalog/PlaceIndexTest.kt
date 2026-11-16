@@ -50,6 +50,13 @@ class PlaceIndexTest {
     }
 
     @Test
+    fun `orter i telefonens land kommer forst`() {
+        val withAbroad = PlaceIndex(index.places + place("Malmesbury", 900_000, country = "ZA"))
+        assertEquals("Malmesbury", withAbroad.search("malm").first().place.name)
+        assertEquals("Malmö", withAbroad.search("malm", preferCountry = "SE").first().place.name)
+    }
+
+    @Test
     fun `tom sokning ger inga traffar`() {
         assertTrue(index.search("  ").isEmpty())
     }

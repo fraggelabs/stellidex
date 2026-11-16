@@ -86,7 +86,7 @@ import java.util.Locale
  * ur sin knapp. Inställningarna hålls medvetet få, så att panelen förblir liten och lugn.
  */
 @Composable
-fun ColumnScope.SettingsPanelContent(viewModel: SkyViewModel, onDismiss: () -> Unit, onAbout: () -> Unit) {
+fun ColumnScope.SettingsPanelContent(viewModel: SkyViewModel, onDismiss: () -> Unit, onAbout: () -> Unit, onAppearance: () -> Unit = {}, onLocation: () -> Unit = {}) {
     Text(
         stringResource(R.string.settings_title),
         fontFamily = Nunito,
@@ -100,10 +100,28 @@ fun ColumnScope.SettingsPanelContent(viewModel: SkyViewModel, onDismiss: () -> U
     com.stellidex.app.sky.JellyToggleRow(R.drawable.ic_night, stringResource(R.string.settings_night_mode), nightMode) {
         viewModel.setNightMode(!nightMode)
     }
-    LocationSection(viewModel, onDone = onDismiss)
+    Separator()
+    LocationRow(viewModel, onLocation)
+    Separator()
     LanguageSection(onDismiss)
-    Spacer(Modifier.height(8.dp))
+    Separator()
+    PageRow(R.drawable.ic_palette, stringResource(R.string.settings_appearance), SkyColors.Aurora, onAppearance)
     PageRow(R.drawable.ic_info, stringResource(R.string.settings_about), SkyColors.Muted, onAbout)
+}
+
+/**
+ * Skiljelinjen mellan grupperna: samma svaga, rundade linje som mellan fotolägets flikar, så att
+ * nattläget, platsen, språket och sidorna blir egna block.
+ */
+@Composable
+private fun Separator() {
+    Box(
+        Modifier
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(SkyColors.Muted.copy(alpha = 0.35f), RoundedCornerShape(1.dp)),
+    )
 }
 
 /** En rad som öppnar en egen sida, som Om Stellidex. */
@@ -159,50 +177,33 @@ private fun RadioRow(selected: Boolean, title: String, subtitle: String? = null,
     }
 }
 
+/** Platsen som en rad: var himlen räknas ifrån, och ett tryck öppnar platsarket. */
 @Composable
-private fun LocationSection(viewModel: SkyViewModel, onDone: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+private fun LocationRow(viewModel: SkyViewModel, onClick: () -> Unit) {
     val location by viewModel.location.collectAsStateWithLifecycle()
-    val language = LocalConfiguration.current.locales[0]
-
-    var permissionDenied by remember { mutableStateOf(false) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            scope.launch { viewModel.useDeviceLocation() }
-        } else {
-            permissionDenied = true
-        }
+    val value = when (location.source) {
+        LocationSource.DEVICE -> stringResource(R.string.location_value_device)
+        LocationSource.PLACE -> location.placeName ?: ""
+        LocationSource.NONE -> stringResource(R.string.location_value_none)
     }
-
-    SectionTitle(stringResource(R.string.settings_location))
-    Column(Modifier.selectableGroup()) {
-        RadioRow(
-            selected = location.source == LocationSource.DEVICE,
-            title = stringResource(R.string.location_device),
-            subtitle = if (permissionDenied) stringResource(R.string.location_device_off) else null,
-            onClick = {
-                when {
-                    viewModel.hasLocationPermission() -> scope.launch { viewModel.useDeviceLocation() }
-                    // Har användaren sagt nej tidigare frågar Android inte igen – öppna appens inställningar.
-                    permissionDenied -> context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                    )
-                    else -> permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                }
-            },
-        )
-        // Utan telefonens plats: den ort tidszonen pekar ut. Valbar, så att man kan slippa ge appen
-        // sin plats och ändå få en himmel som stämmer ungefär.
-        RadioRow(
-            selected = location.isApproximate,
-            title = stringResource(R.string.location_approximate, location.placeName ?: LocationRepository.DEFAULT_NAME),
-            subtitle = stringResource(R.string.location_approximate_hint),
-            onClick = { viewModel.useApproximateLocation(); onDone() },
-        )
+    val interaction = remember { MutableInteractionSource() }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .jellyPress(interaction, strength = 0.3f)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_location), contentDescription = null, tint = if (location.missing) SkyColors.Wanderer else SkyColors.Aurora, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_location), fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(700), color = SkyColors.OnSurface)
+            Text(value, fontFamily = Nunito, fontSize = 14.sp, color = if (location.missing) SkyColors.Wanderer else SkyColors.Muted, maxLines = 1)
+        }
+        Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = SkyColors.Muted, modifier = Modifier.size(18.dp))
     }
 }
-
 
 @Composable
 private fun LanguageSection(onDismiss: () -> Unit) {

@@ -32,13 +32,10 @@
     </string-array>
 
     <string name="chip_calibrate">Calibrate the compass</string>
-    <string name="chip_default_location">Approximate location: %1$s</string>
 
     <string name="settings_location">Location</string>
     <string name="location_device">Use the phone’s location</string>
     <string name="location_device_off">Location access is turned off. Tap to allow it.</string>
-    <string name="location_approximate">Approximately %1$s</string>
-    <string name="location_approximate_hint">Guessed from the phone’s time zone. Place data from GeoNames</string>
 
     <string name="calibration_title">The compass is unsure</string>
     <string name="calibration_body">Move the phone in a figure of eight a few times, away from metal and magnets. This closes by itself when the compass is accurate again.\n\nStill a little off? Drag sideways with two fingers to line the map up with the Moon or a bright star.</string>
@@ -98,7 +95,7 @@
     <string name="about_satellites">Satellites</string>
     <string name="about_satellites_body">Orbits are downloaded from CelesTrak. Positions are calculated with SGP4, after Vallado, Crawford, Hujsak and Kelso, “Revisiting Spacetrack Report #3” (2006).</string>
     <string name="about_places">Places</string>
-    <string name="about_places_body">Place names and time zones from GeoNames.</string>
+    <string name="about_places_body">The places you can choose come from GeoNames.</string>
     <string name="about_messier">Photo mode targets</string>
     <string name="about_messier_body">The Messier catalogue from NASA HEASARC. Distances from Wikipedia.</string>
     <string name="about_clouds">Cloud forecast</string>
@@ -312,4 +309,67 @@
     <string name="shower_LEO">Leonids</string>
     <string name="shower_GEM">Geminids</string>
     <string name="shower_URS">Ursids</string>
+    <!-- Appearance and Premium -->
+    <string name="settings_appearance">Appearance</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_intro">The colours of the sky and the panels. Night mode is always red.</string>
+    <string name="appearance_themes">Colour themes</string>
+    <string name="appearance_icons">App icon</string>
+    <string name="appearance_icons_hint">The icon on your home screen. It can take a moment to change.</string>
+    <string name="appearance_trying">You\'re trying %1$s</string>
+    <string name="appearance_trying_hint">The theme goes away when you close. With Premium you can keep it.</string>
+    <string name="appearance_locked">Included in Premium</string>
+    <string name="appearance_legend">Stars white, planets gold, the moon silver, galaxies pink, nebulae orange, star clusters blue and satellites cyan.</string>
+    <string name="theme_dusk">Dusk</string>
+    <string name="theme_coded">Colour-coded sky</string>
+    <string name="theme_deepsea">Deep sea</string>
+    <string name="theme_sunset">Sunset</string>
+    <string name="theme_graphite">Graphite</string>
+    <string name="theme_aurora">Aurora</string>
+    <string name="theme_polar">Polar night</string>
+    <string name="theme_observatory">Observatory</string>
+    <string name="theme_rose">Rosé</string>
+    <string name="theme_forest">Forest</string>
+    <string name="icon_dusk">Classic</string>
+    <string name="icon_violet">Dusk</string>
+    <string name="icon_deepsea">Deep sea</string>
+    <string name="icon_sunset">Sunset</string>
+    <string name="icon_graphite">Graphite</string>
+    <string name="icon_aurora">Aurora</string>
+    <string name="icon_observatory">Observatory</string>
+    <string name="premium_title">Stellidex Premium</string>
+    <string name="premium_intro">One purchase, once. Everything below unlocks for good, on all your devices with the same Google account.</string>
+    <string name="premium_photo">Photo mode</string>
+    <string name="premium_photo_body">The night\'s best time, targets, the moon, camera settings, aurora, ISS passes and meteor showers, with notifications.</string>
+    <string name="premium_themes">Nine colour themes</string>
+    <string name="premium_themes_body">Including a colour-coded sky where each kind of object has its own colour.</string>
+    <string name="premium_icons">Six app icons</string>
+    <string name="premium_icons_body">Choose how Stellidex looks on your home screen.</string>
+    <string name="premium_buy">Buy Premium</string>
+    <string name="premium_restore">Restore purchase</string>
+    <string name="premium_not_yet">Purchasing is switched on once Stellidex is on Google Play.</string>
+    <string name="premium_unlocked">Premium is unlocked. Thank you!</string>
+    <string name="premium_test_on">Test mode: Premium unlocked</string>
+    <string name="premium_test_off">Test mode: Premium locked</string>
+    <!-- Location: the phone's location or a chosen place -->
+    <string name="location_title">Location</string>
+    <string name="location_why">The sky looks different depending on where you stand. Your location stays on the phone; SMHI only gets it rounded to about a kilometre, for the cloud forecast.</string>
+    <string name="location_device_active">Using the phone\'s location</string>
+    <string name="location_device_failed">The phone found no location. Turn on location services, or choose a place below.</string>
+    <string name="location_or_place">Or choose a place</string>
+    <string name="location_search_hint">Search for a place, like Växjö</string>
+    <string name="location_no_match">No place by that name</string>
+    <string name="location_source">Place data from GeoNames. The search runs on the phone.</string>
+    <string name="location_missing_title">Where are you?</string>
+    <string name="location_missing_body">The sky needs to know where you stand to be right.</string>
+    <string name="location_choose_place">Choose a place</string>
+    <string name="location_value_device">The phone\'s location</string>
+    <string name="location_value_none">No location chosen</string>
+    <string name="location_device_unused">The phone\'s location isn\'t used</string>
+    <string name="location_device_tap">Tap the button to start using the phone\'s location.</string>
+    <string name="location_device_fetching">Finding your location…</string>
+    <string name="location_device_tap_instead">Tap the button to use the phone\'s location instead.</string>
+    <string name="location_chosen">Chosen place</string>
+    <string name="location_change_place">Change place</string>
+    <string name="location_change">Change</string>
 </resources>

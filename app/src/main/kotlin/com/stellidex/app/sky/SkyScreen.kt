@@ -1,5 +1,11 @@
 package com.stellidex.app.sky
 
+import androidx.compose.foundation.layout.widthIn
+import com.stellidex.app.ui.jelly
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
 
 import kotlinx.coroutines.delay
@@ -15,6 +21,10 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.derivedStateOf
 import com.stellidex.app.settings.SettingsPanelContent
 import com.stellidex.app.settings.AboutSheet
+import com.stellidex.app.settings.AppearanceSheet
+import com.stellidex.app.settings.LocationSheet
+import com.stellidex.app.settings.MissingLocationCard
+import com.stellidex.app.settings.PremiumSheet
 import com.stellidex.app.ui.SkyColors
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
@@ -168,6 +178,9 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
         label = "natt",
     )
     LaunchedEffect(night) { renderer.nightMode = night }
+    // Temats himmel: zenit, horisont och linjer (och vita stjärnor i den färgkodade himlen).
+    val skyPalette = com.stellidex.app.ui.ThemeState.current.sky
+    LaunchedEffect(skyPalette) { renderer.palette = skyPalette }
     val nightFilter = remember(night) { com.stellidex.app.ui.nightRenderEffect(night) }
     val activityWindow = (view.context as? android.app.Activity)?.window
     LaunchedEffect(nightMode, activityWindow) {
@@ -219,8 +232,13 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
         if (granted) scope.launch { viewModel.useDeviceLocation() }
     }
     var askedForLocation by rememberSaveable { mutableStateOf(false) }
+    // Tillbaka från Androids inställningar: har platsbehörigheten tagits bort märks det direkt.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        viewModel.checkLocationPermission()
+        onPauseOrDispose { }
+    }
     LaunchedEffect(Unit) {
-        if (viewModel.prefersApproximateLocation()) return@LaunchedEffect
+        if (viewModel.prefersPlace()) return@LaunchedEffect
         if (viewModel.hasLocationPermission()) {
             viewModel.useDeviceLocation()
         } else if (!askedForLocation) {
@@ -237,6 +255,11 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showAppearance by rememberSaveable { mutableStateOf(false) }
+    var showLocation by rememberSaveable { mutableStateOf(false) }
+    var showPremium by rememberSaveable { mutableStateOf(false) }
+    val premium by viewModel.premium.collectAsStateWithLifecycle()
+    val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     var showTime by rememberSaveable { mutableStateOf(false) }
     val fixedTime by viewModel.fixedTime.collectAsStateWithLifecycle()
     // Bara en panel i taget.
@@ -547,7 +570,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 direction = PopoutDirection.ABOVE,
                 onDismiss = { showSettings = false },
             ) {
-                SettingsPanelContent(viewModel, onDismiss = { showSettings = false }, onAbout = { showSettings = false; showAbout = true })
+                SettingsPanelContent(viewModel, onDismiss = { showSettings = false }, onAbout = { showSettings = false; showAbout = true }, onAppearance = { showSettings = false; showAppearance = true }, onLocation = { showSettings = false; showLocation = true })
             }
             JellyPopout(
                 visible = showTime,
@@ -656,8 +679,10 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                     else stringResource(R.string.time_showing_day, java.time.Instant.ofEpochMilli(shownTime).atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("EEE d/M", androidx.compose.ui.platform.LocalConfiguration.current.locales[0])).trimEnd('.'), clock)
                     StatusPill(text, R.drawable.ic_clock, onClick = { if (!showTime) openTime() })
                 }
-                AnimatedVisibility(visible = location.isApproximate, enter = fadeIn(), exit = fadeOut()) {
-                    StatusPill(stringResource(R.string.chip_default_location, location.placeName ?: ""), R.drawable.ic_location, onClick = openSettings)
+                // En ort man valt själv (inte telefonens plats): visa vilken, diskret, så att man vet
+                // varifrån himlen räknas.
+                AnimatedVisibility(visible = location.source == com.stellidex.data.LocationSource.PLACE && !showTime, enter = fadeIn(), exit = fadeOut()) {
+                    StatusPill(location.placeName.orEmpty(), R.drawable.ic_location, onClick = { showLocation = true })
                 }
             }
             }
@@ -730,13 +755,31 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                     // Inställningspanelen breder ut sig över den här platsen, så knappen går undan då.
                     AnimatedVisibility(visible = !showSettings, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
                         var photoCenter by remember { mutableStateOf(Offset.Zero) }
-                        JellyButton(
-                            R.drawable.ic_camera,
-                            stringResource(R.string.action_photo),
-                            onClick = { showSearch = false; showCalibration = false; onOpenPhoto(photoCenter) },
-                            size = SECONDARY_BUTTON,
-                            modifier = Modifier.onGloballyPositioned { photoCenter = it.boundsInRoot().center },
-                        )
+                        Box {
+                            JellyButton(
+                                R.drawable.ic_camera,
+                                stringResource(R.string.action_photo),
+                                onClick = { showSearch = false; showCalibration = false; if (premium) onOpenPhoto(photoCenter) else showPremium = true },
+                                size = SECONDARY_BUTTON,
+                                modifier = Modifier.onGloballyPositioned { photoCenter = it.boundsInRoot().center },
+                            )
+                            // Hänglåset, som på temana och ikonerna: fotoläget ingår i Premium.
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !premium,
+                                enter = fadeIn() + scaleIn(initialScale = 0.6f),
+                                exit = fadeOut() + scaleOut(targetScale = 0.6f),
+                                modifier = Modifier.align(Alignment.TopEnd).then(Modifier.offset(x = 4.dp, y = (-4).dp)),
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(20.dp)
+                                        .jelly(androidx.compose.foundation.shape.CircleShape, elevation = 3.dp, sheen = false),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.appearance_locked), tint = SkyColors.OnSurface, modifier = Modifier.size(11.dp))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -774,6 +817,48 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 visible = showAbout,
                 topInset = with(density) { barsInsets.getTop(this).toDp() },
                 onClose = { showAbout = false },
+                premium = premium,
+                onTestPremium = viewModel::setTestPremium,
+            )
+            AppearanceSheet(
+                visible = showAppearance,
+                topInset = with(density) { barsInsets.getTop(this).toDp() },
+                themeId = appearance.themeId,
+                iconId = appearance.iconId,
+                premium = premium,
+                onTheme = viewModel::setTheme,
+                onIcon = viewModel::setIcon,
+                onPremium = { showPremium = true },
+                onClose = { showAppearance = false },
+            )
+            // Utan plats: ett kort över knapparna längst ner, tills man gett telefonens plats eller valt en ort.
+            AnimatedVisibility(
+                visible = location.missing && selection == null && !showSettings && !showLayers && !showSearch && !showTime,
+                enter = fadeIn() + scaleIn(initialScale = 0.9f),
+                exit = fadeOut() + scaleOut(targetScale = 0.9f),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(barsInsets)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 96.dp)
+                    .widthIn(max = 480.dp),
+            ) {
+                MissingLocationCard(location, viewModel::hasLocationPermission, viewModel::useDeviceLocation, onChoosePlace = { showLocation = true })
+            }
+            LocationSheet(
+                visible = showLocation,
+                topInset = with(density) { barsInsets.getTop(this).toDp() },
+                location = location,
+                hasPermission = viewModel::hasLocationPermission,
+                useDevice = viewModel::useDeviceLocation,
+                search = viewModel::searchPlaces,
+                onPlace = viewModel::usePlace,
+                onClose = { showLocation = false },
+            )
+            PremiumSheet(
+                visible = showPremium,
+                topInset = with(density) { barsInsets.getTop(this).toDp() },
+                premium = premium,
+                onClose = { showPremium = false },
             )
             }
         }
