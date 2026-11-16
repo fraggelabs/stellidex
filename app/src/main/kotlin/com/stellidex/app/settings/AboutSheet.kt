@@ -3,6 +3,7 @@ package com.stellidex.app.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -37,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,8 +48,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -57,6 +66,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.sp
 import com.stellidex.app.R
 import com.stellidex.app.sky.JellyButton
@@ -67,6 +77,7 @@ import com.stellidex.app.ui.SkyShapes
 import com.stellidex.app.ui.jelly
 import com.stellidex.app.ui.jellyPress
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -90,6 +101,50 @@ fun BoxScope.AboutSheet(visible: Boolean, topInset: androidx.compose.ui.unit.Dp,
         }
     }
     BackHandler(enabled = visible, onBack = onClose)
+    // Dra arket nedåt för att stänga: från handtaget, eller från innehållet när det är rullat till toppen.
+    var dragPx by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(visible) { if (visible) dragPx = 0f }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val closeDistance = with(density) { CLOSE_DRAG.toPx() }
+    fun release(velocity: Float) {
+        if (dragPx <= 0f) return
+        if (dragPx > closeDistance || velocity > CLOSE_VELOCITY) {
+            onClose()
+        } else {
+            scope.launch { animate(dragPx, 0f, animationSpec = SkyMotion.bouncy()) { v, _ -> dragPx = v } }
+        }
+    }
+    val connection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                // Uppåt medan arket är neddraget: arket först tillbaka, sedan rullar innehållet.
+                if (available.y < 0f && dragPx > 0f) {
+                    val used = maxOf(available.y, -dragPx)
+                    dragPx += used
+                    return Offset(0f, used)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // Nedåt när innehållet redan är högst upp: arket följer fingret.
+                if (available.y > 0f && source == NestedScrollSource.UserInput) {
+                    dragPx += available.y
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (dragPx > 0f) {
+                    release(available.y)
+                    return available
+                }
+                return Velocity.Zero
+            }
+        }
+    }
     if (!shown) return
 
     val screenHeight = LocalWindowInfo.current.containerSize.height.toFloat()
@@ -97,7 +152,7 @@ fun BoxScope.AboutSheet(visible: Boolean, topInset: androidx.compose.ui.unit.Dp,
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
+            .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) * (1f - dragPx / screenHeight.coerceAtLeast(1f)).coerceIn(0f, 1f) }
             .background(SkyColors.Shadow.copy(alpha = 0.55f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
     )
@@ -109,11 +164,25 @@ fun BoxScope.AboutSheet(visible: Boolean, topInset: androidx.compose.ui.unit.Dp,
             .widthIn(max = 640.dp)
             .fillMaxWidth()
             .fillMaxHeight()
-            .graphicsLayer { translationY = (1f - progress.value) * screenHeight }
+            .graphicsLayer { translationY = (1f - progress.value) * screenHeight + dragPx }
             .jelly(shape, elevation = 24.dp)
             .clip(shape)
             // Tryck på arket ska inte nå himlen under som stänger.
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            // Handtaget: visar att arket går att dra ner. Ritas ovanpå och står still när texten rullar,
+            // så att det inte trycker ner rubriken och stängknappen.
+            .drawWithContent {
+                drawContent()
+                val w = 40.dp.toPx()
+                val h = 5.dp.toPx()
+                drawRoundRect(
+                    SkyColors.Muted.copy(alpha = 0.6f),
+                    topLeft = Offset((size.width - w) / 2f, 10.dp.toPx()),
+                    size = Size(w, h),
+                    cornerRadius = CornerRadius(h / 2f),
+                )
+            }
+            .nestedScroll(connection)
             .verticalScroll(rememberScrollState()),
     ) {
         Header(onClose)
@@ -284,3 +353,7 @@ private fun reflow(text: String): String =
         .split(Regex("\n[ \t]*\n"))
         .joinToString("\n\n") { paragraph -> paragraph.lines().joinToString(" ") { it.trim() }.replace(Regex(" {2,}"), " ").trim() }
         .trim()
+
+/** Så långt (eller så snabbt, px/s) man drar ner arket för att det ska stängas. */
+private val CLOSE_DRAG = 120.dp
+private const val CLOSE_VELOCITY = 1800f
