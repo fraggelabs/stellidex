@@ -1,5 +1,7 @@
 package com.stellidex.app.sky
 
+import com.stellidex.app.ui.Spacing
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.remember
 
 import androidx.compose.animation.core.LinearEasing
@@ -25,8 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,18 +49,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stellidex.app.R
 import com.stellidex.app.ui.Globe
-import com.stellidex.app.ui.Nunito
 import com.stellidex.app.ui.SkyColors
-import com.stellidex.app.ui.SkyType
-import com.stellidex.app.ui.SkyShapes
-import com.stellidex.app.ui.jelly
 import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -79,14 +73,13 @@ import kotlin.math.sqrt
 @Composable
 fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight: (Dp) -> Unit, sidePanel: Boolean = false, collapsed: Boolean = true) {
     val density = LocalDensity.current
-    val shape = if (sidePanel) RoundedCornerShape(SkyShapes.Sheet) else RoundedCornerShape(topStart = SkyShapes.Sheet, topEnd = SkyShapes.Sheet)
+    val shape = if (sidePanel) androidx.compose.material3.MaterialTheme.shapes.extraLarge else androidx.compose.material3.BottomSheetDefaults.ExpandedShape
     Column(
         Modifier
             .fillMaxWidth()
             .then(if (sidePanel) Modifier.fillMaxHeight() else Modifier)
-            // Samma gelé som panelerna, med den violetta skuggan (arket ligger högst av allt).
-            .jelly(shape, elevation = 24.dp)
             .clip(shape)
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow)
             .verticalScroll(rememberScrollState()),
     ) {
         // Den korta delen: det man ser innan man drar upp arket.
@@ -94,32 +87,33 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
             Modifier
                 .fillMaxWidth()
                 .onSizeChanged { with(density) { onPeekHeight(it.height.toDp()) } }
-                .padding(start = 24.dp, end = 12.dp, top = 10.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(start = 24.dp, end = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
             if (sidePanel) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(16.dp))
             } else {
-                Box(Modifier.align(Alignment.CenterHorizontally).padding(end = 12.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(SkyColors.Constellation.copy(alpha = 0.35f)))
+                androidx.compose.material3.BottomSheetDefaults.DragHandle(Modifier.align(Alignment.CenterHorizontally).padding(end = 12.dp))
             }
             // Etiketten får all plats utom stängknappen (inte bara halva raden), annars klipps
             // stjärnbildens namn bort ("Planet i").
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 ObjectChip(details, Modifier.weight(1f, fill = false))
-                // Samma runda gelé-knapp som i hörnen, lite mindre.
-                JellyButton(R.drawable.ic_close, stringResource(R.string.close), onClick = onClose, size = 42.dp)
+                androidx.compose.material3.IconButton(onClick = onClose) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close))
+                }
             }
             HeroTitle(details.title, Modifier.padding(end = 12.dp))
             // Det latinska namnet hör till namnet, inte till faktan: en lugn rad direkt under rubriken
             // (som egen faktaruta såg det ut som en knapp).
             latinName(details)?.let { latin ->
-                Text(latin, fontFamily = Nunito, fontSize = 17.sp, fontWeight = FontWeight(600), color = SkyColors.Muted, modifier = Modifier.padding(top = 0.dp, end = 12.dp))
+                Text(latin, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
             }
             val text = description(details)
             if (text.isNotEmpty()) {
-                Text(text, fontFamily = Nunito, fontSize = 16.sp, lineHeight = 24.sp, color = SkyColors.OnSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
+                Text(text, style = androidx.compose.material3.MaterialTheme.typography.bodyLarge, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
             }
-            Text(whereNow(details), fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = SkyColors.Accent)
+            Text(whereNow(details), style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
             // Att arket går att dra upp: en pil som gungar sakta och en rad om vad som finns där.
             // Tonas bort när arket är uppdraget.
             if (!sidePanel) MoreBelowHint(visible = collapsed)
@@ -131,7 +125,7 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
         }
         val facts = details.facts.filter { it.label != FactLabel.LATIN_NAME }
         if (facts.isNotEmpty()) {
-            Box(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) { FactList(facts) }
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) { FactList(facts) }
         }
         Spacer(Modifier.height(16.dp))
         if (!sidePanel) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
@@ -148,25 +142,26 @@ private fun HeroTitle(title: String, modifier: Modifier = Modifier) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         val width = constraints.maxWidth
         val longest = remember(title) { title.split(' ').maxByOrNull { it.length } ?: title }
+        val hero = MaterialTheme.typography.displaySmall
         val style = remember(title, width) {
-            var size = SkyType.Hero.fontSize.value
-            var style = SkyType.Hero
+            var size = hero.fontSize.value
+            var style = hero
             while (size > 26f) {
-                style = SkyType.Hero.copy(fontSize = size.sp, lineHeight = (size + 4f).sp)
+                style = hero.copy(fontSize = size.sp, lineHeight = (size + 8f).sp)
                 val w = measurer.measure(longest, style, softWrap = false, maxLines = 1).size.width
                 if (w <= width) break
                 size -= 2f
             }
             style
         }
-        Text(title, style = style, color = SkyColors.OnSurface)
+        Text(title, style = style, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
     }
 }
 
 /** Ledtråden längst ner i det korta arket: dra upp för bild och fakta. */
 @Composable
 private fun MoreBelowHint(visible: Boolean) {
-    val alpha by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, label = "ledtråd")
+    val alpha by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "ledtråd")
     val bob by rememberInfiniteTransition(label = "gung").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -181,84 +176,46 @@ private fun MoreBelowHint(visible: Boolean) {
         Icon(
             painterResource(R.drawable.ic_next),
             contentDescription = null,
-            tint = SkyColors.Muted,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .size(18.dp)
                 .rotate(-90f)
                 .graphicsLayer { translationY = -3.dp.toPx() * bob },
         )
         Spacer(Modifier.size(6.dp))
-        Text(stringResource(R.string.sheet_more_hint), fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight(700), color = SkyColors.Muted)
+        Text(stringResource(R.string.sheet_more_hint), style = androidx.compose.material3.MaterialTheme.typography.labelMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Liten etikett med färgad prick: "Planet i Tvillingarna". */
+/** Raden ovanför namnet: "Planet i Tvillingarna". */
 @Composable
 fun ObjectChip(details: ObjectDetails, modifier: Modifier = Modifier) {
-    val dot = when (details.kind) {
-        ObjectKind.PLANET, ObjectKind.SUN, ObjectKind.MOON -> SkyColors.Wanderer
-        ObjectKind.SATELLITE -> SkyColors.Satellite
-        else -> SkyColors.Constellation
-    }
-    Row(
-        modifier = modifier
-            // Ett litet upphöjt gelé-piller, som förslagen i sökpanelen.
-            .jelly(RoundedCornerShape(SkyShapes.Chip), top = androidx.compose.ui.graphics.lerp(SkyColors.Chip, SkyColors.OnChip, 0.12f), bottom = SkyColors.Chip, elevation = 3.dp, sheen = false)
-            .height(32.dp)
-            .padding(start = 12.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-        Text(chipText(details), fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SkyColors.OnChip, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-    }
+    Text(
+        chipText(details),
+        style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
 }
 
 /** Stjärnbildens latinska namn (t.ex. "Ursa Major"), om det skiljer sig från rubriken. */
 private fun latinName(details: ObjectDetails): String? =
     (details.facts.firstOrNull { it.label == FactLabel.LATIN_NAME }?.value as? FactValue.Text)?.text
 
-/** Faktarader i en ljusare panel, rubrik till vänster och värde till höger. */
+/** Faktan som en grupperad lista: rubriken och värdet under, som i telefonens "Om telefonen". */
 @Composable
 private fun FactList(facts: List<Fact>) {
-    // En ensam rad i en egen gelé-ruta ser ut som en knapp; den står i stället direkt på arket.
-    val boxed = facts.size > 1
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .then(
-                if (boxed) {
-                    Modifier.jelly(RoundedCornerShape(SkyShapes.Inner), top = SkyColors.JellyInnerTop, bottom = SkyColors.JellyInnerBottom, elevation = 6.dp, sheen = false)
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = if (boxed) 16.dp else 4.dp),
-    ) {
+    com.stellidex.app.ui.ListGroup(count = facts.size) { shapes ->
         facts.forEachIndexed { index, fact ->
-            // En tunn linje mellan raderna, så att ögat hittar vilket värde som hör till vilken rubrik.
-            if (index > 0 && boxed) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(SkyColors.OnSurface.copy(alpha = 0.09f)))
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 13.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Rubriken bryts aldrig: den står på en rad och tar den plats den behöver. Det är
-                // svaret som får byta rad (mellan ord) och krympa lite om det är långt.
-                Text(factLabel(fact.label), fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(600), color = SkyColors.Muted, maxLines = 1, softWrap = false)
-                Text(
-                    factValue(fact.value),
-                    fontFamily = Nunito,
-                    fontWeight = FontWeight(700),
-                    color = SkyColors.OnSurface,
-                    textAlign = TextAlign.End,
-                    maxLines = 2,
-                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 16.sp, stepSize = 0.5.sp),
-                    modifier = Modifier.weight(1f),
-                )
-            }
+            androidx.compose.material3.SegmentedListItem(
+                shapes = shapes(index),
+                colors = com.stellidex.app.ui.listRowColors(),
+                supportingContent = { Text(factValue(fact.value)) },
+                content = { Text(factLabel(fact.label)) },
+            )
         }
     }
 }

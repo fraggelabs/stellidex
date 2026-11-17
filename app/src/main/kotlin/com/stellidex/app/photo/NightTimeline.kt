@@ -1,5 +1,8 @@
 package com.stellidex.app.photo
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,12 +24,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stellidex.app.R
-import com.stellidex.app.ui.Nunito
 import com.stellidex.app.ui.SkyColors
 import com.stellidex.astro.NightPlan
 import com.stellidex.data.CloudHour
@@ -45,7 +46,7 @@ internal fun timelineRange(plan: NightPlan): Pair<Long, Long> {
  * Nattens tidslinje som tre namngivna rader på samma tidsaxel, så att den går att läsa utan förklaring:
  *  - Himlen: ljust, skymning och mörkt, med orden direkt i fälten.
  *  - Månen: en guldstapel när den är uppe.
- *  - Bäst: nattens svar i mint, där det är mörkt och månen inte stör.
+ *  - Bäst: nattens svar i accentfärgen, där det är mörkt och månen inte stör.
  * Ett lodrätt streck genom alla tre visar just nu.
  */
 @Composable
@@ -58,6 +59,7 @@ fun NightTimeline(
     /** Molnprognosens timmar; null = ingen molnrad (ingen prognos för natten). */
     clouds: List<CloudHour>? = null,
 ) {
+    val cs = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
     val (from, to) = remember(plan) { timelineRange(plan) }
     val samples = remember(plan) { plan.samples.filter { it.timeMillis in from..to } }
@@ -78,14 +80,62 @@ fun NightTimeline(
     val overcast = stringResource(R.string.photo_seg_overcast)
     val showClouds = clouds != null
 
-    val laneStyle = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 14.sp, color = SkyColors.OnSurfaceVariant)
-    val inStyle = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 13.sp)
-    val hourStyle = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 12.sp, color = SkyColors.Muted)
+    // När månen är uppe: sammanhängande perioder.
+    val moonRuns = remember(samples) {
+        buildList {
+            var start: Long? = null
+            samples.forEachIndexed { i, s ->
+                if (s.moonUp && start == null) start = s.timeMillis
+                if ((!s.moonUp || i == samples.lastIndex) && start != null) {
+                    add(start!! to s.timeMillis); start = null
+                }
+            }
+        }
+    }
+    // För TalkBack: raderna i ord, med samma ord och tider som står i dem.
+    fun span(a: Long, b: Long) = "${formatTime(a)}–${formatTime(b)}"
+    val description = buildString {
+        val dusk = plan.astronomicalDuskMillis
+        val dawn = plan.astronomicalDawnMillis
+        val sunset = plan.sunsetMillis
+        val sunrise = plan.sunriseMillis
+        append(laneSky).append(": ")
+        append(
+            when {
+                dusk != null && dawn != null -> "$dark ${span(dusk, dawn)}"
+                sunset != null && sunrise != null -> "$twilight ${span(sunset, sunrise)}"
+                else -> light
+            },
+        )
+        if (clouds != null) {
+            val hours = clouds.filter { it.timeMillis + HOUR > from && it.timeMillis < to }
+            val runs = cloudRuns(hours)
+            if (runs.isNotEmpty()) {
+                append(". ").append(laneClouds).append(": ")
+                append(runs.joinToString(", ") { (a, b, kind) -> "${when (kind) { 0 -> clear; 1 -> partly; else -> overcast }} ${span(a.coerceAtLeast(from), b.coerceAtMost(to))}" })
+            }
+        }
+        append(". ").append(laneMoon).append(": ")
+        append(if (moonRuns.isEmpty()) moonDown else moonRuns.joinToString(", ") { (a, b) -> "$moonUp ${span(a, b)}" })
+        append(". ").append(laneBest).append(": ")
+        append(plan.bestWindow?.let { span(it.startMillis, it.endMillis) } ?: bestNone)
+    }
 
-    Canvas(modifier.fillMaxWidth().height((LANES_HEIGHT + if (showClouds) 34 else 0).dp)) {
-        val skyH = 32.dp.toPx()
-        val barH = 24.dp.toPx()
-        val gap = 10.dp.toPx()
+    val laneStyle = MaterialTheme.typography.labelLarge.copy(color = cs.onSurfaceVariant)
+    val inStyle = MaterialTheme.typography.labelMedium
+    val hourStyle = MaterialTheme.typography.labelMedium.copy(color = cs.onSurfaceVariant)
+
+    // Raderna växer med texten i dem, så att orden ryms även med förstorad text.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val barDp = with(density) { maxOf(24.dp, inStyle.lineHeight.toDp() + 4.dp) }
+    val skyDp = barDp + 8.dp
+    val gapDp = 10.dp
+    val hoursDp = with(density) { hourStyle.lineHeight.toDp() } + 12.dp
+    val totalDp = skyDp + gapDp + (if (showClouds) barDp + gapDp else 0.dp) + barDp + gapDp + barDp + hoursDp
+    Canvas(modifier.fillMaxWidth().height(totalDp).semantics { contentDescription = description }) {
+        val skyH = skyDp.toPx()
+        val barH = barDp.toPx()
+        val gap = gapDp.toPx()
         val skyY = 0f
         // Molnen direkt under himlen: de hör ihop – moln skymmer den mörka himlen.
         val cloudY = skyH + gap
@@ -136,7 +186,7 @@ fun NightTimeline(
                 add(Triple(sunrise, to, light))
             }
             segments.forEach { (a, b, word) ->
-                labelIn(measurer, word, inStyle.copy(color = SkyColors.OnSurface), x(a), x(b), skyY, skyH)
+                labelIn(measurer, word, inStyle.copy(color = cs.onSurface), x(a), x(b), skyY, skyH)
             }
         }
 
@@ -153,7 +203,7 @@ fun NightTimeline(
             }
             cloudRuns(hours).forEach { (a, b, kind) ->
                 val word = when (kind) { 0 -> clear; 1 -> partly; else -> overcast }
-                val color = if (kind == 2) SkyColors.Dusk else SkyColors.OnSurface
+                val color = if (kind == 2) cs.surface else cs.onSurface
                 labelIn(measurer, word, inStyle.copy(color = color), x(a).coerceAtLeast(left), x(b).coerceAtMost(left + width), cloudY, barH)
             }
         }
@@ -161,21 +211,13 @@ fun NightTimeline(
         // Månen: spåret svagt, guld där den är uppe.
         clipPath(lane(moonY, barH)) {
             drawRect(TRACK, Offset(left, moonY), Size(width, barH))
-            val runs = buildList {
-                var start: Long? = null
-                samples.forEachIndexed { i, s ->
-                    if (s.moonUp && start == null) start = s.timeMillis
-                    if ((!s.moonUp || i == samples.lastIndex) && start != null) {
-                        add(start!! to s.timeMillis); start = null
-                    }
-                }
-            }
+            val runs = moonRuns
             val gold = SkyColors.Wanderer.copy(alpha = 0.55f + 0.45f * plan.moonIllumination.toFloat())
             runs.forEach { (a, b) ->
                 drawRoundRect(gold, Offset(x(a), moonY), Size(x(b) - x(a), barH), CornerRadius(barH / 2))
                 labelIn(measurer, moonUp, inStyle.copy(color = ON_GOLD), x(a), x(b), moonY, barH)
             }
-            if (runs.isEmpty()) labelIn(measurer, moonDown, inStyle.copy(color = SkyColors.Muted), left, left + width, moonY, barH)
+            if (runs.isEmpty()) labelIn(measurer, moonDown, inStyle.copy(color = cs.onSurfaceVariant), left, left + width, moonY, barH)
         }
 
         // Bäst: nattens svar, med tiderna i stapeln när de får plats.
@@ -185,17 +227,17 @@ fun NightTimeline(
             if (w != null) {
                 val a = x(w.startMillis)
                 val b = x(w.endMillis)
-                drawRoundRect(SkyColors.Aurora, Offset(a, bestY), Size(b - a, barH), CornerRadius(barH / 2))
-                labelIn(measurer, "${formatTime(w.startMillis)}–${formatTime(w.endMillis)}", inStyle.copy(color = SkyColors.OnAurora), a, b, bestY, barH)
+                drawRoundRect(cs.primary, Offset(a, bestY), Size(b - a, barH), CornerRadius(barH / 2))
+                labelIn(measurer, "${formatTime(w.startMillis)}–${formatTime(w.endMillis)}", inStyle.copy(color = cs.onPrimary), a, b, bestY, barH)
             } else {
-                labelIn(measurer, bestNone, inStyle.copy(color = SkyColors.Muted), left, left + width, bestY, barH)
+                labelIn(measurer, bestNone, inStyle.copy(color = cs.onSurfaceVariant), left, left + width, bestY, barH)
             }
         }
 
         // Just nu: ett streck genom alla tre raderna.
         if (nowMillis in from..to) {
             val nx = x(nowMillis)
-            drawLine(SkyColors.OnSurface, Offset(nx, -3.dp.toPx()), Offset(nx, lanesBottom + 3.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(cs.onSurface, Offset(nx, -3.dp.toPx()), Offset(nx, lanesBottom + 3.dp.toPx()), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
         }
 
         // Klockslag under raderna: bara timmen, så glest att etiketterna aldrig krockar.
@@ -212,7 +254,7 @@ fun NightTimeline(
             // Bara klockslag som får stå mitt under sin timme, utan att krocka med grannen.
             if (text != null && tx >= left - 2.dp.toPx() && tx + text.size.width <= size.width + 2.dp.toPx() && tx >= lastRight + 8.dp.toPx()) {
                 lastRight = tx + text.size.width
-                drawLine(SkyColors.Muted.copy(alpha = 0.5f), Offset(x(t), lanesBottom + 4.dp.toPx()), Offset(x(t), lanesBottom + 8.dp.toPx()), strokeWidth = 1.dp.toPx())
+                drawLine(cs.onSurfaceVariant.copy(alpha = 0.5f), Offset(x(t), lanesBottom + 4.dp.toPx()), Offset(x(t), lanesBottom + 8.dp.toPx()), strokeWidth = 1.dp.toPx())
                 drawText(text, topLeft = Offset(tx, lanesBottom + 9.dp.toPx()))
             }
             tick = tick.plusHours(1)
@@ -258,20 +300,19 @@ internal fun cloudRuns(hours: List<CloudHour>): List<Triple<Long, Long, Int>> {
 
 private const val HOUR = 3_600_000L
 
-/** Molnens färg: ljus, svagt violett, så att den hör till gelén. */
-private val CLOUD = Color(0xFFE4E1FA)
+/** Molnens färg: ljust grå. */
+private val CLOUD = Color(0xFFE5E2E1)
 
 /** Total höjd: raderna plus klockslagen under dem. */
-private const val LANES_HEIGHT = 32 + 10 + 24 + 10 + 24 + 28
 
-/** Dagsljus: en ljusare ton av gelén. */
-private val DAY: Color get() = androidx.compose.ui.graphics.lerp(SkyColors.JellyTop, SkyColors.Muted, 0.45f)
+/** Himlens ton i dagsljus. */
+private val DAY = Color(0xFF6F6D6A)
 
 /** Himlens ton när solen är ungefär 12° under horisonten (nautisk skymning slut). */
-private val DUSK_END: Color get() = SkyColors.JellyInnerTop
+private val DUSK_END = Color(0xFF353534)
 
-/** Helt mörkt: djupare än skymningsytan. */
-private val DARK: Color get() = androidx.compose.ui.graphics.lerp(SkyColors.Shadow, SkyColors.Dusk, 0.25f)
+/** Helt mörkt. */
+private val DARK = Color(0xFF050505)
 
 /** Spåret under månen och bästa tiden. */
 private val TRACK = Color(0x33000000)

@@ -1,7 +1,6 @@
 package com.stellidex.app.sky
 
 import com.stellidex.astro.BodyState
-import com.stellidex.astro.RiseSet
 import com.stellidex.astro.SolarBody
 
 /** Något på himlen som går att trycka på. */

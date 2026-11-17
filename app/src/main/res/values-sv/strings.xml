@@ -10,6 +10,7 @@
     <string name="settings_night_mode">Rött nattläge</string>
     <string name="action_search">Hitta på himlen</string>
     <string name="action_aim">Siktesläge: peka på något och se vad det är</string>
+    <string name="search_clear">Rensa sökningen</string>
     <string name="search_hint">Sök, t.ex. Vega</string>
     <string name="search_no_match">Inget på himlen heter så</string>
 
@@ -105,7 +106,6 @@
     <string name="about_licenses_body">Byggd med Kotlin, Jetpack Compose och AndroidX från JetBrains och Google, och OkHttp från Square.</string>
     <string name="about_license_apache">Kotlin, Jetpack Compose, AndroidX, OkHttp</string>
     <string name="about_license_mit">Astronomy Engine</string>
-    <string name="about_license_ofl">Typsnittet Nunito</string>
     <string name="action_close">Stäng</string>
 
     <!-- Fotoläget -->
@@ -309,12 +309,14 @@
     <!-- Utseende och Premium -->
     <string name="settings_appearance">Utseende</string>
     <string name="appearance_title">Utseende</string>
-    <string name="appearance_intro">Färgerna på himlen och i panelerna. Nattläget är alltid rött.</string>
-    <string name="appearance_themes">Färgteman</string>
+    <string name="appearance_intro">Appens tema och himlens färger. Nattläget är alltid rött.</string>
+    <string name="appearance_themes">Himlens färger</string>
     <string name="appearance_icons">Appikon</string>
     <string name="appearance_icons_hint">Ikonen på hemskärmen. Det kan ta en stund innan den byts.</string>
     <string name="appearance_trying">Du provar %1$s</string>
     <string name="appearance_trying_hint">Temat försvinner när du stänger. Med Premium får du behålla det.</string>
+    <string name="appearance_premium_title">Fler teman med Premium</string>
+    <string name="appearance_premium_hint">Tryck på ett låst tema för att prova det i hela appen.</string>
     <string name="appearance_locked">Ingår i Premium</string>
     <string name="appearance_legend">Stjärnor vita, planeter guld, månen silver, galaxer rosa, nebulosor orange, stjärnhopar blå och satelliter cyan.</string>
     <string name="theme_dusk">Skymning</string>
@@ -369,4 +371,16 @@
     <string name="location_chosen">Vald ort</string>
     <string name="location_change_place">Byt ort</string>
     <string name="location_change">Byt</string>
+    <string name="settings_night_mode_summary">Rött ljus som skyddar mörkerseendet</string>
+    <string name="appearance_mode">Tema</string>
+    <string name="appearance_mode_dark">Mörkt</string>
+    <string name="appearance_mode_light">Ljust</string>
+    <string name="appearance_mode_system">System</string>
+    <string name="appearance_dynamic">Använd telefonens färger</string>
+    <string name="appearance_dynamic_summary">Färger från bakgrundsbilden i stället för grafit och guld</string>
+    <!-- TalkBack: diagrammen i ord -->
+    <string name="chart_altitude_desc">Höjd genom natten: %1$d° i början, högst %2$d°, %3$d° i slutet</string>
+    <string name="chart_kp_desc">Kp-prognos, högst per dygn: %1$s. Här behövs Kp %2$s.</string>
+    <string name="chart_kp_day">%1$s: Kp %2$s</string>
+    <string name="photo_moon_cell_desc">%1$s %2$d, %3$d %% belyst</string>
 </resources>

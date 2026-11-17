@@ -32,6 +32,13 @@ class SkyGlView(context: Context, private val renderer: SkyRenderer) : GLSurface
     @Volatile
     var uiDriven: () -> Boolean = { false }
 
+    /**
+     * true medan himlen ska stå still bakom något som täcker den (helskärmssökningen): bilden ligger
+     * kvar, men inga nya ritas. Ytan behålls, så att himlen syns direkt när den släpps.
+     */
+    @Volatile
+    var frozen = false
+
     private var vsyncThread: HandlerThread? = null
 
     @Volatile
@@ -40,7 +47,7 @@ class SkyGlView(context: Context, private val renderer: SkyRenderer) : GLSurface
     private val onVsync = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!ticking) return
-            if (!uiDriven()) {
+            if (!uiDriven() && !frozen) {
                 renderer.requestFrame(frameTimeNanos)
                 requestRender()
             }

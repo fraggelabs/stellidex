@@ -21,12 +21,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Stellidex">
         <!-- configChanges: appen hanterar själv att skärmen vrids eller ändrar storlek, så att
-             himlen inte laddas om varje gång man vrider telefonen. -->
+             himlen inte laddas om varje gång man vrider telefonen. Språket likaså: texterna byts på
+             plats (vymodellerna har språket i nyckeln), utan att skärmen startas om och blinkar. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode|locale|layoutDirection">
         </activity>
 
         <!-- Appikonerna: ett alias per ikon, bara ett påslaget åt gången (Premium). -->

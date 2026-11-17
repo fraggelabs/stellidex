@@ -53,11 +53,11 @@ fun CalibrationPanelContent(onDismiss: () -> Unit) {
                     .fillMaxWidth()
                     .height(120.dp),
             )
-            Text(stringResource(R.string.calibration_title), style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight(800)), color = com.stellidex.app.ui.SkyColors.OnSurface)
+            Text(stringResource(R.string.calibration_title), style = MaterialTheme.typography.titleLarge, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
             Text(
                 stringResource(R.string.calibration_body),
                 style = MaterialTheme.typography.bodyLarge,
-                color = com.stellidex.app.ui.SkyColors.OnSurfaceVariant,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.close))

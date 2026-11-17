@@ -1,6 +1,10 @@
 package com.stellidex.app.settings
 
+import com.stellidex.app.ui.Spacing
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import android.Manifest
@@ -10,22 +14,14 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,27 +33,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.stellidex.app.R
-import com.stellidex.app.sky.JellyButton
-import com.stellidex.app.ui.Nunito
-import com.stellidex.app.ui.SkyColors
-import com.stellidex.app.ui.SkyShapes
-import com.stellidex.app.ui.jelly
-import com.stellidex.app.ui.jellyPress
+import com.stellidex.app.ui.StellidexSheet
 import com.stellidex.catalog.Place
 import com.stellidex.catalog.PlaceMatch
 import com.stellidex.data.LocationSource
@@ -71,25 +53,23 @@ import java.util.Locale
  * kortet på himlen när appen inte vet var man är.
  */
 @Composable
-fun BoxScope.LocationSheet(
+fun LocationSheet(
     visible: Boolean,
-    topInset: Dp,
     location: UserLocation,
     hasPermission: () -> Boolean,
     useDevice: suspend () -> Boolean,
     search: suspend (String) -> List<PlaceMatch>,
     onPlace: (Place) -> Unit,
     onClose: () -> Unit,
+    lightBehindStatusBar: Boolean = false,
 ) {
     // Rubriken och stängknappen står still: när fältet rullas fram ovanför tangentbordet följer de inte med upp.
-    JellySheet(visible, topInset, onClose, header = {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 14.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
-            Text(
-                stringResource(R.string.location_title),
-                fontFamily = Nunito, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface,
-                modifier = Modifier.weight(1f).padding(top = 14.dp),
-            )
-            JellyButton(R.drawable.ic_close, stringResource(R.string.action_close), onClick = onClose, size = 44.dp)
+    StellidexSheet(visible, onDismissRequest = onClose, lightBehindStatusBar = lightBehindStatusBar, header = {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.location_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            androidx.compose.material3.IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.action_close))
+            }
         }
     }) {
         // Medan man skriver en ort går förklaringen och knappen undan, så att förslagen och fältet
@@ -99,35 +79,36 @@ fun BoxScope.LocationSheet(
         val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
         androidx.compose.animation.AnimatedVisibility(
             visible = !typing,
-            enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
-            exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+            enter = com.stellidex.app.ui.expandIn(),
+            exit = com.stellidex.app.ui.shrinkOut(),
         ) {
             Column {
                 Text(
                     stringResource(R.string.location_why),
-                    fontFamily = Nunito, fontSize = 16.sp, lineHeight = 24.sp, color = SkyColors.OnSurfaceVariant,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 16.dp),
+                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp),
                 )
                 if (location.source == LocationSource.PLACE && location.placeName != null) {
                     Text(
                         stringResource(R.string.location_chosen),
-                        fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(800), color = SkyColors.Muted,
-                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 2.dp),
+                        style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
                     )
-                    Box(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp).popOnChange(location.placeName)) {
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                         PlaceCard(location.placeName!!, location.placeRegion.orEmpty(), location.placeCountry.orEmpty(), chosen = true, onClick = { searchFocus.requestFocus() }, action = stringResource(R.string.location_change))
                     }
                 }
-                DeviceLocationButton(location, hasPermission, useDevice, onDone = {}, modifier = Modifier.padding(horizontal = 18.dp), showStatus = true)
+                DeviceLocationButton(location, hasPermission, useDevice, onDone = {}, modifier = Modifier.padding(horizontal = 16.dp), showStatus = true)
             }
         }
 
         Text(
             stringResource(when { typing -> R.string.location_choose_place; location.source == LocationSource.PLACE -> R.string.location_change_place; else -> R.string.location_or_place }),
-            fontFamily = Nunito, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 10.dp),
+            style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
         )
-        var query by remember { mutableStateOf("") }
+        val field = androidx.compose.foundation.text.input.rememberTextFieldState()
+        val query = field.text.toString()
         var results by remember { mutableStateOf<List<PlaceMatch>>(emptyList()) }
         var searchedFor by remember { mutableStateOf("") }
         // Ortlistan läses in redan när arket öppnas, så att första sökningen går fort.
@@ -141,46 +122,33 @@ fun BoxScope.LocationSheet(
         // Fältet hålls i bild ovanför tangentbordet när förslagen ändras.
         val fieldInView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         LaunchedEffect(results, typing) { if (typing) { delay(80); fieldInView.bringIntoView() } }
-        Column(Modifier.padding(horizontal = 18.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
             if (query.isNotBlank() && results.isEmpty() && searchedFor == query) {
-                Text(stringResource(R.string.location_no_match), fontFamily = Nunito, fontSize = 15.sp, color = SkyColors.Muted, modifier = Modifier.padding(6.dp))
+                Text(stringResource(R.string.location_no_match), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
             }
             results.take(SHOWN_PLACES).asReversed().forEach { match ->
-                PlaceRow(match, chosen = location.source == LocationSource.PLACE && location.placeName == match.place.name) { onPlace(match.place); query = ""; focus.clearFocus() }
+                PlaceRow(match, chosen = location.source == LocationSource.PLACE && location.placeName == match.place.name) { onPlace(match.place); field.clearText(); focus.clearFocus() }
             }
             if (results.isNotEmpty() || (query.isNotBlank() && searchedFor == query)) androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
         }
-        Row(
-            Modifier
-                .padding(horizontal = 18.dp)
+        // Materials sökfält.
+        androidx.compose.material3.SearchBarDefaults.InputField(
+            textFieldState = field,
+            searchBarState = androidx.compose.material3.rememberSearchBarState(),
+            onSearch = { focus.clearFocus() },
+            placeholder = { Text(stringResource(R.string.location_search_hint)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+            colors = com.stellidex.app.ui.searchFieldColors(),
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .height(50.dp)
-                .jelly(CircleShape, top = androidx.compose.ui.graphics.lerp(SkyColors.Dusk, SkyColors.JellyBottom, 0.5f), bottom = SkyColors.JellyBottom, recessed = true)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = SkyColors.Muted, modifier = Modifier.size(20.dp))
-            Box(Modifier.padding(start = 10.dp).weight(1f)) {
-                if (query.isEmpty()) Text(stringResource(R.string.location_search_hint), fontFamily = Nunito, fontSize = 16.sp, color = SkyColors.Muted)
-                BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    textStyle = TextStyle(fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(600), color = SkyColors.OnSurface),
-                    cursorBrush = SolidColor(SkyColors.Aurora),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(searchFocus)
-                        .onFocusChanged { typing = it.isFocused }
-                        .bringIntoViewRequester(fieldInView),
-                )
-            }
-        }
+                .focusRequester(searchFocus)
+                .onFocusChanged { typing = it.isFocused }
+                .bringIntoViewRequester(fieldInView),
+        )
         Text(
             stringResource(R.string.location_source),
-            fontFamily = Nunito, fontSize = 13.sp, lineHeight = 18.sp, color = SkyColors.Muted,
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
         )
     }
@@ -199,34 +167,34 @@ private fun PlaceRow(match: PlaceMatch, chosen: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** En ort som gelékort: namnet, länet och landet. Den valda orten har en mint kant och ingen pil. */
+/** En ort: namnet, länet och landet. Den valda orten har en kant i primärfärgen. */
 @Composable
 private fun PlaceCard(name: String, region: String, countryCode: String, chosen: Boolean, onClick: (() -> Unit)?, action: String? = null) {
-    val interaction = remember { MutableInteractionSource() }
     val country = remember(countryCode) { if (countryCode.isBlank()) "" else Locale("", countryCode).getDisplayCountry(Locale.getDefault()) }
-    val shape = RoundedCornerShape(SkyShapes.Inner)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .then(if (onClick != null) Modifier.jellyPress(interaction, strength = 0.4f) else Modifier)
-            .jelly(shape, elevation = 6.dp, sheen = false)
-            .then(if (chosen) Modifier.border(2.dp, SkyColors.Aurora, shape) else Modifier)
-            .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    androidx.compose.material3.Surface(
+        onClick = onClick ?: {},
+        enabled = onClick != null,
+        shape = androidx.compose.material3.MaterialTheme.shapes.large,
+        color = com.stellidex.app.ui.raisedContainer(),
+        border = if (chosen) androidx.compose.foundation.BorderStroke(2.dp, androidx.compose.material3.MaterialTheme.colorScheme.primary) else null,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Icon(painterResource(R.drawable.ic_location), contentDescription = null, tint = if (chosen) SkyColors.Aurora else SkyColors.Muted, modifier = Modifier.size(20.dp))
-        Text(name, fontFamily = Nunito, fontSize = 17.sp, fontWeight = FontWeight(800), color = if (chosen) SkyColors.Aurora else SkyColors.OnSurface, maxLines = 1)
-        Text(
-            listOf(region, country).filter { it.isNotBlank() }.joinToString(", "),
-            fontFamily = Nunito, fontSize = 14.sp, color = SkyColors.Muted, maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-        )
-        // Den valda orten säger "Byt"; förslagen har en pil.
-        if (action != null) Text(action, fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(800), color = SkyColors.Muted)
-        else if (onClick != null) Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = SkyColors.Muted, modifier = Modifier.size(16.dp))
+        Row(
+            Modifier.heightIn(min = 56.dp).padding(horizontal = Spacing.l, vertical = Spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_location), contentDescription = null, tint = if (chosen) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Text(name, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1)
+            Text(
+                listOf(region, country).filter { it.isNotBlank() }.joinToString(", "),
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            // Den valda orten säger "Byt"; förslagen har en pil.
+            if (action != null) Text(action, style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+            else if (onClick != null) Icon(painterResource(R.drawable.ic_next), contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
@@ -269,37 +237,26 @@ fun DeviceLocationButton(
     }
     val active = location.source == LocationSource.DEVICE && hasPermission()
     val off = showStatus && !active
-    val interaction = remember { MutableInteractionSource() }
-    val top = if (off) OFF_TOP else SkyColors.AuroraTop
-    val bottom = if (off) OFF_BOTTOM else SkyColors.Aurora
-    val onButton = if (off) androidx.compose.ui.graphics.Color.White else SkyColors.OnAurora
     Column(modifier) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .popOnChange(active, skipFirst = true)
-                .height(if (compact) 46.dp else 52.dp)
-                .jellyPress(interaction)
-                .jelly(RoundedCornerShape(26.dp), top = top, bottom = bottom, elevation = 6.dp, sheen = false)
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
-                    failed = false
-                    when {
-                        fetching -> Unit
-                        hasPermission() -> fetch()
-                        // Har man sagt nej frågar Android inte igen: öppna appens inställningar i stället.
-                        denied -> openAppSettings()
-                        else -> { askedAt = android.os.SystemClock.elapsedRealtime(); launcher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
-                    }
+        androidx.compose.material3.Button(
+            onClick = {
+                failed = false
+                when {
+                    fetching -> Unit
+                    hasPermission() -> fetch()
+                    // Har man sagt nej frågar Android inte igen: öppna appens inställningar i stället.
+                    denied -> openAppSettings()
+                    else -> { askedAt = android.os.SystemClock.elapsedRealtime(); launcher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
                 }
-                .padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+            },
+            colors = if (off) androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.errorContainer, contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onErrorContainer)
+            else androidx.compose.material3.ButtonDefaults.buttonColors(),
+            modifier = Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp),
         ) {
-            Icon(painterResource(R.drawable.ic_my_direction), contentDescription = null, tint = onButton, modifier = Modifier.size(20.dp))
+            Icon(painterResource(R.drawable.ic_my_direction), contentDescription = null, modifier = Modifier.size(20.dp))
             Text(
                 stringResource(when { fetching -> R.string.location_device_fetching; active -> R.string.location_device_active; off -> R.string.location_device_unused; else -> R.string.location_device }),
-                fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(800), color = onButton,
-                modifier = Modifier.padding(start = 10.dp),
+                modifier = Modifier.padding(start = 8.dp),
             )
         }
         val note = when {
@@ -310,7 +267,7 @@ fun DeviceLocationButton(
             off -> stringResource(R.string.location_device_tap)
             else -> null
         }
-        if (note != null) Text(note, fontFamily = Nunito, fontSize = 14.sp, lineHeight = 20.sp, color = if (failed || denied) SkyColors.Wanderer else SkyColors.OnSurfaceVariant, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
+        if (note != null) Text(note, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = if (failed || denied) androidx.compose.material3.MaterialTheme.colorScheme.error else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
     }
 }
 
@@ -323,47 +280,14 @@ fun MissingLocationCard(
     onChoosePlace: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .jelly(RoundedCornerShape(SkyShapes.Panel), elevation = 18.dp)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-    ) {
-        Text(stringResource(R.string.location_missing_title), fontFamily = Nunito, fontSize = 19.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
-        Text(stringResource(R.string.location_missing_body), fontFamily = Nunito, fontSize = 15.sp, lineHeight = 22.sp, color = SkyColors.OnSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-        DeviceLocationButton(location, hasPermission, useDevice, onDone = {}, compact = true)
-        val interaction = remember { MutableInteractionSource() }
-        Box(
-            Modifier
-                .padding(top = 10.dp)
-                .fillMaxWidth()
-                .height(46.dp)
-                .jellyPress(interaction)
-                .jelly(RoundedCornerShape(23.dp), elevation = 6.dp, sheen = false)
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onChoosePlace),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(stringResource(R.string.location_choose_place), fontFamily = Nunito, fontSize = 16.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
+    androidx.compose.material3.ElevatedCard(modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.location_missing_title), style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.location_missing_body), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
+            DeviceLocationButton(location, hasPermission, useDevice, onDone = {}, compact = true)
+            androidx.compose.material3.FilledTonalButton(onClick = onChoosePlace, modifier = Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.location_choose_place))
+            }
         }
     }
-}
-
-/** Röd gelé för "telefonens plats används inte" (nattlägets filter gör den röd ändå). */
-private val OFF_TOP = androidx.compose.ui.graphics.Color(0xFFE88A83)
-private val OFF_BOTTOM = androidx.compose.ui.graphics.Color(0xFFC0514B)
-
-/**
- * En liten gelé-studs när [key] ändras (inte första gången): bekräftar att ett val gick igenom, t.ex.
- * att den nya orten nu är vald eller att telefonens plats används.
- */
-private fun Modifier.popOnChange(key: Any?, skipFirst: Boolean = true): Modifier = composed {
-    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
-    var first by remember { mutableStateOf(true) }
-    LaunchedEffect(key) {
-        if (first && skipFirst) { first = false; return@LaunchedEffect }
-        first = false
-        scale.snapTo(0.94f)
-        scale.animateTo(1f, com.stellidex.app.ui.SkyMotion.wobble())
-    }
-    graphicsLayer { scaleX = scale.value; scaleY = scale.value }
 }

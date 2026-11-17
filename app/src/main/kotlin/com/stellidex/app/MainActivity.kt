@@ -1,5 +1,6 @@
 package com.stellidex.app
 
+import androidx.compose.material3.MaterialTheme
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -18,12 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.stellidex.app.ui.SkyShapes
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -33,7 +34,6 @@ import com.stellidex.app.photo.PhotoScreen
 import com.stellidex.app.photo.PhotoViewModel
 import com.stellidex.app.sky.SkyScreen
 import com.stellidex.app.sky.SkyViewModel
-import com.stellidex.app.ui.SkyMotion
 import com.stellidex.app.ui.StellidexTheme
 
 class MainActivity : ComponentActivity() {
@@ -74,7 +74,8 @@ class MainActivity : ComponentActivity() {
             val premium by app.premium.unlocked.collectAsState()
             val theme = com.stellidex.app.ui.ThemeState.resolve(appearance.themeId, premium)
             androidx.compose.runtime.SideEffect { com.stellidex.app.ui.ThemeState.current = theme }
-            StellidexTheme {
+            val nightMode by app.layers.nightMode.collectAsState()
+            StellidexTheme(mode = appearance.themeMode, dynamicColor = appearance.dynamicColor, night = nightMode) {
                 // Appens språk följer systemet (eller valet i inställningarna).
                 val language = LocalConfiguration.current.locales[0].language
                 val skyViewModel: SkyViewModel = viewModel(
@@ -89,9 +90,12 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(fromNotification) { if (fromNotification != null) photoOpen = true }
                 var photoFrom by remember { mutableStateOf(Offset.Unspecified) }
                 val progress = remember { Animatable(if (photoOpen) 1f else 0f) }
+                // Fotoläget fyller hela skärmen: Materials långsamma fjäder för helskärm.
+                val openSpec = androidx.compose.material3.MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+                val closeSpec = androidx.compose.material3.MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
                 LaunchedEffect(photoOpen) {
-                    // Öppnas med svikt, som panelerna som sväller ut ur sina knappar; stängs utan.
-                    progress.animateTo(if (photoOpen) 1f else 0f, if (photoOpen) SkyMotion.pop() else SkyMotion.popClose())
+                    // Öppnas med Materials fjäder, stängs utan svikt.
+                    progress.animateTo(if (photoOpen) 1f else 0f, if (photoOpen) openSpec else closeSpec)
                 }
                 // Himlen pausas först när fotoläget täcker hela skärmen och har slutat gunga, och startar
                 // igen så fort det stängs.
@@ -111,20 +115,20 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         BackHandler(enabled = photoOpen) { photoOpen = false }
-                        // Sidan sväller ut ur fotoknappen som gelé: lite mer på höjden än på bredden, så
-                        // att den gungar till när fjädern går förbi och tillbaka.
+                        // Sidan växer fram ur fotoknappen.
                         Box(
                             Modifier.fillMaxSize().graphicsLayer {
                                 val p = progress.value
                                 alpha = (p * 1.6f).coerceIn(0f, 1f)
-                                scaleX = 0.86f + 0.14f * p
-                                scaleY = 0.80f + 0.20f * p
+                                scaleX = 0.9f + 0.1f * p
+                                scaleY = 0.9f + 0.1f * p
                                 transformOrigin = if (photoFrom.isSpecified && size.width > 0f) {
                                     TransformOrigin(photoFrom.x / size.width, photoFrom.y / size.height)
                                 } else {
                                     TransformOrigin(0.15f, 0.95f)
                                 }
-                                shape = RoundedCornerShape(SkyShapes.Panel * (1f - p).coerceIn(0f, 1f))
+                                // Hörnen går från temats största (extraLarge, 28 dp) till raka när sidan fyller skärmen.
+                                shape = RoundedCornerShape(28.dp * (1f - p).coerceIn(0f, 1f))
                                 clip = p < 1f
                             },
                         ) {

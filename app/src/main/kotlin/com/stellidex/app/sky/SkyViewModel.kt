@@ -110,6 +110,10 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
 
     fun setTheme(id: String) = app.appearance.setTheme(id)
 
+    fun setThemeMode(mode: com.stellidex.data.ThemeMode) = app.appearance.setThemeMode(mode)
+
+    fun setDynamicColor(on: Boolean) = app.appearance.setDynamicColor(on)
+
     fun setIcon(id: String) {
         app.appearance.setIcon(id)
         com.stellidex.app.ui.AppIcons.apply(app, id)

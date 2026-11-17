@@ -1,13 +1,18 @@
 package com.stellidex.app.settings
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.SegmentedButton
+import com.stellidex.app.ui.ListGroup
+import com.stellidex.app.ui.Spacing
+import com.stellidex.app.ui.StellidexSheet
+import com.stellidex.app.ui.SwitchRow
+import com.stellidex.data.ThemeMode
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -18,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,22 +37,19 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stellidex.app.R
-import com.stellidex.app.sky.JellyButton
 import com.stellidex.app.ui.AppIcon
 import com.stellidex.app.ui.AppIcons
-import com.stellidex.app.ui.Nunito
-import com.stellidex.app.ui.SkyColors
-import com.stellidex.app.ui.SkyShapes
 import com.stellidex.app.ui.SkyTheme
 import com.stellidex.app.ui.SkyThemes
 import com.stellidex.app.ui.ThemeState
-import com.stellidex.app.ui.jelly
-import com.stellidex.app.ui.jellyPress
 
 /**
  * Utseende: färgteman och appikon. Varje tema visas som en liten bit himmel i sina egna färger. Ett
@@ -56,9 +57,8 @@ import com.stellidex.app.ui.jellyPress
  * stänger, om man inte låser upp Premium.
  */
 @Composable
-fun BoxScope.AppearanceSheet(
+fun AppearanceSheet(
     visible: Boolean,
-    topInset: Dp,
     themeId: String,
     iconId: String,
     premium: Boolean,
@@ -66,22 +66,58 @@ fun BoxScope.AppearanceSheet(
     onIcon: (String) -> Unit,
     onPremium: () -> Unit,
     onClose: () -> Unit,
+    themeMode: ThemeMode = ThemeMode.DARK,
+    dynamicColor: Boolean = false,
+    onThemeMode: (ThemeMode) -> Unit = {},
+    onDynamicColor: (Boolean) -> Unit = {},
+    lightBehindStatusBar: Boolean = false,
 ) {
-    JellySheet(visible, topInset, onClose = { ThemeState.preview = null; onClose() }) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 14.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).padding(top = 14.dp)) {
-                Text(stringResource(R.string.appearance_title), fontFamily = Nunito, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
+    // Ett tema som provas släpps hur arket än stängs: krysset, nedåtdrag, scrimmen eller bakåt.
+    val close = { ThemeState.preview = null; onClose() }
+    StellidexSheet(visible, onDismissRequest = close, lightBehindStatusBar = lightBehindStatusBar) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.appearance_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            androidx.compose.material3.IconButton(onClick = close) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.action_close))
             }
-            JellyButton(R.drawable.ic_close, stringResource(R.string.action_close), onClick = { ThemeState.preview = null; onClose() }, size = 44.dp)
         }
         Text(
             stringResource(R.string.appearance_intro),
-            fontFamily = Nunito, fontSize = 16.sp, lineHeight = 24.sp, color = SkyColors.OnSurfaceVariant,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp),
         )
 
+        // Gränssnittets tema: mörkt (standard), ljust eller som telefonen, och telefonens färger.
+        Title(stringResource(R.string.appearance_mode))
+        val modes = listOf(
+            ThemeMode.DARK to stringResource(R.string.appearance_mode_dark),
+            ThemeMode.LIGHT to stringResource(R.string.appearance_mode_light),
+            ThemeMode.SYSTEM to stringResource(R.string.appearance_mode_system),
+        )
+        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = Spacing.l).fillMaxWidth()) {
+            modes.forEachIndexed { i, (mode, label) ->
+                SegmentedButton(
+                    selected = themeMode == mode,
+                    onClick = { onThemeMode(mode) },
+                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = i, count = modes.size),
+                    label = { Text(label, maxLines = 1) },
+                )
+            }
+        }
+        ListGroup(count = 1, modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, top = Spacing.m)) { shapes ->
+            SwitchRow(
+                R.drawable.ic_palette,
+                stringResource(R.string.appearance_dynamic),
+                dynamicColor,
+                shapes(0),
+                supporting = stringResource(R.string.appearance_dynamic_summary),
+            ) { onDynamicColor(it) }
+        }
+
+        // Premium står kvar på samma plats hela tiden, så att inget hoppar när man provar ett låst tema;
+        // bara texten byter till det tema man provar.
         val trying = ThemeState.preview
-        if (trying != null && !premium) TryingCard(SkyThemes.byId(trying), onPremium)
+        if (!premium) PremiumCard(trying?.let { SkyThemes.byId(it) }, onPremium)
 
         Title(stringResource(R.string.appearance_themes))
         Grid(SkyThemes.ALL, columns = 2) { theme ->
@@ -89,7 +125,8 @@ fun BoxScope.AppearanceSheet(
             val selected = if (trying != null) theme.id == trying else theme.id == themeId
             ThemeCard(theme, selected = selected, locked = locked) {
                 if (locked) {
-                    ThemeState.preview = if (ThemeState.preview == theme.id) null else theme.id
+                    // Ett låst tema provas; ett nytt tryck på samma tema låter det vara valt.
+                    ThemeState.preview = theme.id
                 } else {
                     ThemeState.preview = null
                     onTheme(theme.id)
@@ -99,15 +136,15 @@ fun BoxScope.AppearanceSheet(
         if (ThemeState.current.colorCoded) {
             Text(
                 stringResource(R.string.appearance_legend),
-                fontFamily = Nunito, fontSize = 14.sp, lineHeight = 20.sp, color = SkyColors.Muted,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp),
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = Spacing.m),
             )
         }
 
         Title(stringResource(R.string.appearance_icons))
         Text(
             stringResource(R.string.appearance_icons_hint),
-            fontFamily = Nunito, fontSize = 14.sp, lineHeight = 20.sp, color = SkyColors.Muted,
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp),
         )
         Grid(AppIcons.ALL, columns = 4) { icon ->
@@ -123,15 +160,15 @@ fun BoxScope.AppearanceSheet(
 private fun Title(text: String) {
     Text(
         text,
-        fontFamily = Nunito, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 6.dp),
+        style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp),
     )
 }
 
 /** Ett rutnät utan rullning i sidled: korten bryts till nya rader. */
 @Composable
 private fun <T> Grid(items: List<T>, columns: Int, cell: @Composable (T) -> Unit) {
-    Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { Box(Modifier.weight(1f)) { cell(it) } }
@@ -141,18 +178,14 @@ private fun <T> Grid(items: List<T>, columns: Int, cell: @Composable (T) -> Unit
     }
 }
 
-/** Ett tema som en liten bit himmel: temats natt, en stjärnbild, en planet och temats gelé. */
+/** Ett tema som en liten bit himmel: temats natt, en stjärnbild och en planet. */
 @Composable
 private fun ThemeCard(theme: SkyTheme, selected: Boolean, locked: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(SkyShapes.Panel - 6.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .jellyPress(interaction, strength = 0.4f)
-            .clip(shape)
-            .border(if (selected) 2.5.dp else 1.dp, if (selected) SkyColors.Aurora else SkyColors.Divider, shape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onClick),
+    androidx.compose.material3.OutlinedCard(
+        onClick = onClick,
+        // Ett val bland flera: TalkBack säger vilket tema som är valt.
+        modifier = Modifier.fillMaxWidth().semantics { this.selected = selected; role = Role.RadioButton },
+        border = androidx.compose.foundation.BorderStroke(if (selected) 3.dp else 1.dp, if (selected) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.5f)) {
             Canvas(Modifier.matchParentSize()) {
@@ -171,16 +204,12 @@ private fun ThemeCard(theme: SkyTheme, selected: Boolean, locked: Boolean, onCli
                     drawCircle(theme.nebula, 3.dp.toPx(), Offset(size.width * 0.70f, size.height * 0.20f))
                     drawCircle(theme.cluster, 3.dp.toPx(), Offset(size.width * 0.90f, size.height * 0.84f))
                 }
-                // Temats gelé-knapp med accenten.
-                val r = 9.dp.toPx()
-                val c = Offset(size.width - r - 8.dp.toPx(), r + 8.dp.toPx())
-                drawCircle(Brush.verticalGradient(listOf(theme.jellyTop, theme.jellyBottom), startY = c.y - r, endY = c.y + r), r, c)
-                drawCircle(theme.accent, 3.5.dp.toPx(), c)
             }
             if (locked) {
                 Icon(
                     painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.appearance_locked),
-                    tint = Color.White.copy(alpha = 0.85f),
+                    // På temats egen himmel: i temats stjärnfärg.
+                    tint = theme.star,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(18.dp),
                 )
             }
@@ -188,11 +217,11 @@ private fun ThemeCard(theme: SkyTheme, selected: Boolean, locked: Boolean, onCli
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(40.dp)
-                .padding(horizontal = 12.dp),
+                .heightIn(min = 40.dp)
+                .padding(horizontal = Spacing.m, vertical = Spacing.s),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Text(stringResource(theme.nameRes), fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(800), color = if (selected) SkyColors.Aurora else SkyColors.OnSurface, maxLines = 1)
+            Text(stringResource(theme.nameRes), style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = if (selected) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1)
         }
     }
 }
@@ -204,17 +233,18 @@ private fun IconTile(icon: AppIcon, selected: Boolean, locked: Boolean, onClick:
     Column(
         Modifier
             .fillMaxWidth()
-            .jellyPress(interaction, strength = 0.5f)
-            .clickable(interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = onClick),
+            .clip(androidx.compose.material3.MaterialTheme.shapes.medium)
+            .selectable(selected = selected, interactionSource = interaction, indication = androidx.compose.material3.ripple(), role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val shape = RoundedCornerShape(22.dp)
+        // Hemskärmens rundade ikonform: temats största hörn.
+        val shape = MaterialTheme.shapes.extraLarge
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(shape)
-                .border(if (selected) 2.5.dp else 0.dp, if (selected) SkyColors.Aurora else Color.Transparent, shape),
+                .border(if (selected) 3.dp else 0.dp, if (selected) androidx.compose.material3.MaterialTheme.colorScheme.primary else Color.Transparent, shape),
         ) {
             Canvas(Modifier.matchParentSize()) {
                 drawRect(Brush.verticalGradient(listOf(icon.top, icon.bottom)))
@@ -227,53 +257,52 @@ private fun IconTile(icon: AppIcon, selected: Boolean, locked: Boolean, onClick:
             if (locked) {
                 Icon(
                     painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.appearance_locked),
-                    tint = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(14.dp),
+                    // På ikonens egen bakgrund: i ikonens stjärnfärg.
+                    tint = icon.stars,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s).size(14.dp),
                 )
             }
         }
         Text(
             stringResource(icon.nameRes),
-            fontFamily = Nunito, fontWeight = FontWeight(700), maxLines = 1, softWrap = false,
+            style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp, stepSize = 0.5.sp),
-            color = if (selected) SkyColors.Aurora else SkyColors.OnSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp),
+            color = if (selected) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = Spacing.s, bottom = Spacing.xs),
         )
     }
 }
 
-/** Det man provar: vad det är, och vägen till att få behålla det. */
+/** Premium i Utseende: vad låsen betyder, eller det tema man provar, och vägen till att få behålla det. */
 @Composable
-private fun TryingCard(theme: SkyTheme, onPremium: () -> Unit) {
-    Column(
-        Modifier
-            .padding(start = 18.dp, end = 18.dp, top = 16.dp)
-            .fillMaxWidth()
-            .jelly(RoundedCornerShape(SkyShapes.Panel), elevation = 12.dp)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+private fun PremiumCard(trying: SkyTheme?, onPremium: () -> Unit) {
+    androidx.compose.material3.Card(
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp).fillMaxWidth(),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer),
     ) {
-        Text(stringResource(R.string.appearance_trying, stringResource(theme.nameRes)), fontFamily = Nunito, fontSize = 17.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
-        Text(stringResource(R.string.appearance_trying_hint), fontFamily = Nunito, fontSize = 14.sp, lineHeight = 20.sp, color = SkyColors.Muted, modifier = Modifier.padding(top = 2.dp))
-        PremiumButton(Modifier.padding(top = 12.dp), onPremium)
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                if (trying != null) stringResource(R.string.appearance_trying, stringResource(trying.nameRes)) else stringResource(R.string.appearance_premium_title),
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                stringResource(if (trying != null) R.string.appearance_trying_hint else R.string.appearance_premium_hint),
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                // Två rader i båda lägena, så att kortet behåller sin höjd.
+                minLines = 2,
+                modifier = Modifier.padding(top = Spacing.xs),
+            )
+            PremiumButton(Modifier.padding(top = 12.dp), onPremium)
+        }
     }
 }
 
-/** Mint gelé-knapp: "Stellidex Premium". */
+/** Knappen till Premium: Materials fyllda knapp. */
 @Composable
 internal fun PremiumButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier
-            .height(46.dp)
-            .jellyPress(interaction)
-            .jelly(RoundedCornerShape(23.dp), top = SkyColors.AuroraTop, bottom = SkyColors.Aurora, elevation = 6.dp, sheen = false)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(painterResource(R.drawable.ic_star), contentDescription = null, tint = SkyColors.OnAurora, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.premium_title), fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(800), color = SkyColors.OnAurora)
+    androidx.compose.material3.Button(onClick = onClick, modifier = modifier) {
+        Icon(painterResource(R.drawable.ic_star), contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(R.string.premium_title), modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -282,39 +311,35 @@ internal fun PremiumButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
  * knapparna avstängda och en rad säger varför.
  */
 @Composable
-fun BoxScope.PremiumSheet(visible: Boolean, topInset: Dp, premium: Boolean, onClose: () -> Unit) {
-    JellySheet(visible, topInset, onClose) {
-        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 14.dp, top = 14.dp), verticalAlignment = Alignment.Top) {
-            Text(
-                stringResource(R.string.premium_title),
-                fontFamily = Nunito, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface,
-                modifier = Modifier.weight(1f).padding(top = 14.dp),
-            )
-            JellyButton(R.drawable.ic_close, stringResource(R.string.action_close), onClick = onClose, size = 44.dp)
+fun PremiumSheet(visible: Boolean, premium: Boolean, onClose: () -> Unit, lightBehindStatusBar: Boolean = false) {
+    StellidexSheet(visible, onDismissRequest = onClose, lightBehindStatusBar = lightBehindStatusBar) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.premium_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            androidx.compose.material3.IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.action_close))
+            }
         }
         Text(
             stringResource(R.string.premium_intro),
-            fontFamily = Nunito, fontSize = 16.sp, lineHeight = 24.sp, color = SkyColors.OnSurfaceVariant,
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
         Included(R.drawable.ic_camera, R.string.premium_photo, R.string.premium_photo_body)
         Included(R.drawable.ic_palette, R.string.premium_themes, R.string.premium_themes_body)
         Included(R.drawable.ic_star, R.string.premium_icons, R.string.premium_icons_body)
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
             if (premium) {
-                Text(stringResource(R.string.premium_unlocked), fontFamily = Nunito, fontSize = 17.sp, fontWeight = FontWeight(800), color = SkyColors.Aurora)
+                Text(stringResource(R.string.premium_unlocked), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
             } else {
-                Box(Modifier.fillMaxWidth().height(52.dp).jelly(RoundedCornerShape(26.dp), top = SkyColors.AuroraTop.copy(alpha = 0.5f), bottom = SkyColors.Aurora.copy(alpha = 0.5f), elevation = 2.dp, sheen = false), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.premium_buy), fontFamily = Nunito, fontSize = 17.sp, fontWeight = FontWeight(800), color = SkyColors.OnAurora.copy(alpha = 0.7f))
+                androidx.compose.material3.Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.premium_buy))
+                }
+                androidx.compose.material3.TextButton(onClick = {}, enabled = false, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
+                    Text(stringResource(R.string.premium_restore))
                 }
                 Text(
-                    stringResource(R.string.premium_restore),
-                    fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(800), color = SkyColors.Muted,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp),
-                )
-                Text(
                     stringResource(R.string.premium_not_yet),
-                    fontFamily = Nunito, fontSize = 14.sp, lineHeight = 20.sp, color = SkyColors.Muted,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
@@ -324,11 +349,11 @@ fun BoxScope.PremiumSheet(visible: Boolean, topInset: Dp, premium: Boolean, onCl
 
 @Composable
 private fun ColumnScope.Included(icon: Int, title: Int, body: Int) {
-    Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Icon(painterResource(icon), contentDescription = null, tint = SkyColors.Aurora, modifier = Modifier.padding(top = 2.dp).size(24.dp))
+    Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+        Icon(painterResource(icon), contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Spacing.xs).size(24.dp))
         Column {
-            Text(stringResource(title), fontFamily = Nunito, fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
-            Text(stringResource(body), fontFamily = Nunito, fontSize = 15.sp, lineHeight = 22.sp, color = SkyColors.OnSurfaceVariant)
+            Text(stringResource(title), style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(body), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

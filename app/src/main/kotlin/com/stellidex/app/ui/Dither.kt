@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.toArgb
  * Ett sken som går från svagt till genomskinligt har bara ett fåtal färgsteg i 8 bitar, och då syns
  * stegen som ringar ("banding") – särskilt på mörka, mättade ytor som våra. Lösningen är dithering:
  * ett brus på under ett färgsteg per pixel, som ögat inte ser men som löser upp stegen. Compose
- * vanliga gradienter kan inte dithras, så skenen och gelé-ytornas toning ritas i små AGSL-shaders.
+ * vanliga gradienter kan inte dithras, så skenen ritas i en liten AGSL-shader.
  *
  * Varje ritställe har en egen [GlowShader] (en shader per anrop i samma bildruta), eftersom
  * shaderns värden läses när bilden ritas, inte när anropet görs.
@@ -31,28 +31,6 @@ class GlowShader {
     }
 }
 
-/** Gelé-ytans toning, glansfläck och ljusa överkant i ett svep – med dithering. */
-class JellySurfaceShader {
-    private val shader = RuntimeShader(JELLY_SURFACE)
-
-    fun brush(
-        height: Float,
-        top: Color,
-        bottom: Color,
-        sheenCenter: Offset,
-        sheenRadius: Float,
-        sheenAlpha: Float,
-        glowHeight: Float,
-        glowAlpha: Float,
-    ): ShaderBrush {
-        shader.setFloatUniform("height", height.coerceAtLeast(1f))
-        shader.setColorUniform("top", top.toArgb())
-        shader.setColorUniform("bottom", bottom.toArgb())
-        shader.setFloatUniform("sheen", sheenCenter.x, sheenCenter.y, sheenRadius.coerceAtLeast(1f), sheenAlpha)
-        shader.setFloatUniform("glow", glowHeight.coerceAtLeast(1f), glowAlpha)
-        return ShaderBrush(shader)
-    }
-}
 
 // Brus utan mönster: en snabb hash av pixelns läge. Två hashar ger ett triangulärt brus, som döljer
 // stegen jämnare än ett enkelt.
@@ -83,23 +61,3 @@ half4 main(float2 p) {
 }
 """
 
-private const val JELLY_SURFACE = """
-uniform float height;
-layout(color) uniform half4 top;
-layout(color) uniform half4 bottom;
-uniform float4 sheen;
-uniform float2 glow;
-$NOISE
-half4 main(float2 p) {
-    half4 base = mix(top, bottom, half(clamp(p.y / height, 0.0, 1.0)));
-    float3 c = float3(base.rgb);
-    // Glansfläcken och den ljusa överkanten läggs på som vitt ljus.
-    float s = sheen.w * (1.0 - clamp(length(p - sheen.xy) / sheen.z, 0.0, 1.0));
-    float g = glow.y * (1.0 - clamp(p.y / glow.x, 0.0, 1.0));
-    c = mix(c, float3(1.0), s);
-    c = mix(c, float3(1.0), g);
-    c += dither(p);
-    float a = float(base.a);
-    return half4(half3(clamp(c, 0.0, 1.0) * a), half(a));
-}
-"""

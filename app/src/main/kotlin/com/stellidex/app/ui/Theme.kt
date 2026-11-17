@@ -1,55 +1,177 @@
 package com.stellidex.app.ui
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.shape.RoundedCornerShape
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
+import com.stellidex.data.ThemeMode
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextMotion
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.sp
-import com.stellidex.app.R
 
 /**
- * Stellidex utseende: "jelly". Mjukt, upplyst gelé som ligger ovanpå natten – djup, glans och lite
- * fysik – medan himlen själv förblir lugn och skarp.
+ * Stellidex tema: Material 3 Expressive rakt av, med telefonens typsnitt och Materials former och
+ * rörelser (MotionScheme.expressive) i hela appen.
  *
- * Färgerna är förankrade i ämnet: skymningens violett, lavendelljus, norrskensmint för det som är
- * på eller valt, och planetguld som bara används för sol, måne och planeter ute på himlen.
+ * Färgerna är Stellidex egna, grafit och guld, i ett mörkt och ett ljust schema. Mörkt är standard
+ * eftersom appen används ute på natten. Med [dynamicColor] används telefonens färger (Material You)
+ * i stället. Nattläget tvingar alltid fram det mörka schemat, som sedan färgas rött (se NightMode.kt).
+ */
+@Composable
+fun StellidexTheme(
+    mode: ThemeMode = ThemeMode.DARK,
+    dynamicColor: Boolean = false,
+    night: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val dark = night || when (mode) {
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+    val context = LocalContext.current
+    // Telefonens färger finns från Android 12; i nattläget gäller alltid Stellidex mörka schema,
+    // så att den röda tonen blir densamma oavsett bakgrundsbild.
+    val scheme = when {
+        dynamicColor && !night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> GraphiteGold
+        else -> GraphiteGoldLight
+    }
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalNightMode provides night) {
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            motionScheme = MotionScheme.expressive(),
+            typography = Typography(),
+            shapes = Shapes(),
+            content = content,
+        )
+    }
+}
+
+/** Om gränssnittet just nu är mörkt (MaterialTheme säger det inte själv), t.ex. för systemfältens ikoner. */
+val LocalDarkTheme = staticCompositionLocalOf { true }
+
+/**
+ * Systemfältens ikoner på en sida med gränssnittets yta (inställningarna, fotoläget): mörka ikoner på
+ * ljust tema, ljusa på mörkt. Himlen är alltid mörk och sköter sina egna; när sidan stängs återställs
+ * det som gällde innan.
+ */
+@Composable
+fun SurfaceSystemBars() {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val lightSurface = !LocalDarkTheme.current
+    androidx.compose.runtime.DisposableEffect(view, lightSurface) {
+        val window = (view.context as? android.app.Activity)?.window ?: return@DisposableEffect onDispose { }
+        val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
+        val status = bars.isAppearanceLightStatusBars
+        val navigation = bars.isAppearanceLightNavigationBars
+        bars.isAppearanceLightStatusBars = lightSurface
+        bars.isAppearanceLightNavigationBars = lightSurface
+        onDispose {
+            bars.isAppearanceLightStatusBars = status
+            bars.isAppearanceLightNavigationBars = navigation
+        }
+    }
+}
+
+/**
+ * Grafit och guld, ljust: samma tonpaletter som det mörka schemat, med Materials ljusa tonroller
+ * (accent i ton 40, text på accent i ton 100, behållare i ton 90 med text i ton 30, ytor i ton 98–90).
+ */
+private val GraphiteGoldLight: ColorScheme = lightColorScheme(
+    primary = Color(0xFF775A21),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFDFA8),
+    onPrimaryContainer = Color(0xFF5B4416),
+    inversePrimary = Color(0xFFE6C27E),
+    secondary = Color(0xFF6B5C3F),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFF3E0BC),
+    onSecondaryContainer = Color(0xFF51452B),
+    tertiary = Color(0xFF785640),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFDCC6),
+    onTertiaryContainer = Color(0xFF5D402A),
+    background = Color(0xFFFCF9F8),
+    onBackground = Color(0xFF1C1B1B),
+    surface = Color(0xFFFCF9F8),
+    onSurface = Color(0xFF1C1B1B),
+    surfaceVariant = Color(0xFFE6E2DC),
+    onSurfaceVariant = Color(0xFF4A4741),
+    surfaceTint = Color(0xFF775A21),
+    inverseSurface = Color(0xFF313030),
+    inverseOnSurface = Color(0xFFF3F0EF),
+    outline = Color(0xFF7B7771),
+    outlineVariant = Color(0xFFCBC6BF),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFFCF9F8),
+    surfaceDim = Color(0xFFDCD9D8),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF6F3F2),
+    surfaceContainer = Color(0xFFF0EDEC),
+    surfaceContainerHigh = Color(0xFFEAE7E6),
+    surfaceContainerHighest = Color(0xFFE5E2E1),
+)
+
+/**
+ * Grafit och guld, mörkt: neutrala grå ytor och en guldbrun accent, med Materials mörka tonroller
+ * (accent i ton 80, text på accent i ton 20, behållare i ton 30 med text i ton 90, ytor i ton 4–24).
+ */
+internal val GraphiteGold: ColorScheme = darkColorScheme(
+    primary = Color(0xFFE6C27E),
+    onPrimary = Color(0xFF3F2E04),
+    primaryContainer = Color(0xFF5B4416),
+    onPrimaryContainer = Color(0xFFFFDFA8),
+    inversePrimary = Color(0xFF775A21),
+    secondary = Color(0xFFD6C4A2),
+    onSecondary = Color(0xFF3A2F17),
+    secondaryContainer = Color(0xFF51452B),
+    onSecondaryContainer = Color(0xFFF3E0BC),
+    tertiary = Color(0xFFE8BEA2),
+    onTertiary = Color(0xFF442A16),
+    tertiaryContainer = Color(0xFF5D402A),
+    onTertiaryContainer = Color(0xFFFFDCC6),
+    background = Color(0xFF131313),
+    onBackground = Color(0xFFE5E2E1),
+    surface = Color(0xFF131313),
+    onSurface = Color(0xFFE5E2E1),
+    surfaceVariant = Color(0xFF474644),
+    onSurfaceVariant = Color(0xFFCAC6C0),
+    surfaceTint = Color(0xFFE6C27E),
+    inverseSurface = Color(0xFFE5E2E1),
+    inverseOnSurface = Color(0xFF313030),
+    outline = Color(0xFF94908A),
+    outlineVariant = Color(0xFF494744),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF3A3939),
+    surfaceDim = Color(0xFF131313),
+    surfaceContainerLowest = Color(0xFF0E0E0E),
+    surfaceContainerLow = Color(0xFF1C1B1B),
+    surfaceContainer = Color(0xFF201F1F),
+    surfaceContainerHigh = Color(0xFF2A2A29),
+    surfaceContainerHighest = Color(0xFF353534),
+)
+
+/**
+ * Himlens färger: stjärnor, stjärnbilder, planeter och de andra sorternas egna färger. De följer
+ * himmelstemat ([ThemeState]), inte gränssnittets färgschema.
  */
 object SkyColors {
-    // Alla färger läses ur det valda temat ([ThemeState]), så att appen byter färg direkt.
     private val t get() = ThemeState.current
-
-    /** Djupaste ytan (inställningssidan, under arket). */
-    val Dusk: Color get() = t.dusk
-
-    /** Gelé: ljusare upptill, mörkare nedtill. Används via [jelly]. */
-    val JellyTop: Color get() = t.jellyTop
-    val JellyBottom: Color get() = t.jellyBottom
-
-    /** Inre gelé, en nivå ner: faktarader, sökfält. */
-    val JellyInnerTop: Color get() = t.jellyInnerTop
-    val JellyInnerBottom: Color get() = t.jellyInnerBottom
-
-    /** Accenten (norrskensmint i standardtemat): det som är på eller valt. */
-    val Aurora: Color get() = t.accent
-    val OnAurora: Color get() = t.onAccent
-    val AuroraTop: Color get() = t.accentTop
 
     /** Stjärnor och deras namn. */
     val Star: Color get() = t.star
@@ -68,86 +190,6 @@ object SkyColors {
 
     /** Satelliter: kallt, isblått vitt – byggt av människor, inte en stjärna eller planet. */
     val Satellite: Color get() = t.satellite
-
-    val OnSurface: Color get() = t.onSurface
-    val OnSurfaceVariant: Color get() = t.onSurfaceVariant
-    val Muted: Color get() = t.muted
-    val Divider: Color get() = t.divider
-
-    /** Liten etikett på gelé. */
-    val Chip: Color get() = t.chip
-    val OnChip: Color get() = t.onChip
-
-    /** Färgad skugga under gelé – temats djupaste ton i stället för grått. */
-    val Shadow: Color get() = t.shadow
-
-    // Namn som används på flera ställen i appen.
-    val Accent: Color get() = Aurora
-    val OnAccent: Color get() = OnAurora
-    val SurfaceHigh: Color get() = JellyTop
-    val Sheet: Brush get() = Brush.verticalGradient(listOf(JellyTop, JellyBottom, Dusk))
-    val Panel: Brush get() = Brush.verticalGradient(listOf(JellyInnerTop, JellyInnerBottom))
-}
-
-/** Nunito är ett variabelt typsnitt: en fil med alla vikter. Helt rundade ändar, som gelé-formerna. */
-@OptIn(ExperimentalTextApi::class)
-val Nunito = FontFamily(
-    listOf(400, 500, 600, 700, 800).map { w ->
-        Font(R.font.nunito, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-    },
-)
-
-private fun nightSky(): ColorScheme = darkColorScheme(
-    primary = SkyColors.Aurora,
-    onPrimary = SkyColors.OnAurora,
-    primaryContainer = androidx.compose.ui.graphics.lerp(SkyColors.Aurora, SkyColors.Dusk, 0.6f),
-    onPrimaryContainer = SkyColors.AuroraTop,
-    secondary = SkyColors.Constellation,
-    onSecondary = SkyColors.Dusk,
-    secondaryContainer = SkyColors.Chip,
-    onSecondaryContainer = SkyColors.OnChip,
-    background = SkyColors.Dusk,
-    onBackground = SkyColors.OnSurface,
-    surface = SkyColors.JellyBottom,
-    onSurface = SkyColors.OnSurface,
-    surfaceVariant = SkyColors.JellyInnerTop,
-    onSurfaceVariant = SkyColors.OnSurfaceVariant,
-    surfaceContainerLowest = SkyColors.Dusk,
-    surfaceContainerLow = androidx.compose.ui.graphics.lerp(SkyColors.Dusk, SkyColors.JellyBottom, 0.5f),
-    surfaceContainer = SkyColors.JellyBottom,
-    surfaceContainerHigh = SkyColors.JellyTop,
-    surfaceContainerHighest = SkyColors.Chip,
-    outline = SkyColors.Muted,
-    outlineVariant = SkyColors.Chip,
-    error = Color(0xFFFFB4AB),
-)
-
-/** En familj; kontrasten kommer från vikten. */
-private val SkyTypography = Typography().let { base ->
-    fun TextStyle.n(weight: Int) = copy(fontFamily = Nunito, fontWeight = FontWeight(weight))
-    base.copy(
-        displayLarge = base.displayLarge.n(800),
-        displayMedium = base.displayMedium.n(800),
-        displaySmall = base.displaySmall.n(800),
-        headlineLarge = base.headlineLarge.n(800),
-        headlineMedium = base.headlineMedium.n(800),
-        headlineSmall = base.headlineSmall.n(800).copy(fontSize = 26.sp),
-        titleLarge = base.titleLarge.n(700),
-        titleMedium = base.titleMedium.n(700),
-        titleSmall = base.titleSmall.n(700),
-        bodyLarge = base.bodyLarge.n(400).copy(fontSize = 16.sp, lineHeight = 24.sp),
-        bodyMedium = base.bodyMedium.n(400).copy(fontSize = 15.sp, lineHeight = 22.sp),
-        bodySmall = base.bodySmall.n(400),
-        labelLarge = base.labelLarge.n(700).copy(fontSize = 16.sp),
-        labelMedium = base.labelMedium.n(600),
-        labelSmall = base.labelSmall.n(600),
-    )
-}
-
-/** Stora objektnamn på arket. */
-object SkyType {
-    val Hero = TextStyle(fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-0.5).sp)
-    val SheetTitle = Hero
 }
 
 /**
@@ -156,57 +198,13 @@ object SkyType {
  * pixel i taget och se darriga ut när man vrider runt.
  */
 object SkyLabelStyles {
-    val Constellation = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(600), fontSize = 15.sp, letterSpacing = 0.4.sp)
-    val ConstellationLit = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 19.sp, letterSpacing = 0.4.sp)
-    val Star = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(600), fontSize = 12.sp)
-    val Wanderer = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 16.sp)
+    val Constellation = TextStyle(textMotion = TextMotion.Animated, fontWeight = FontWeight.Medium, fontSize = 15.sp, letterSpacing = 0.4.sp)
+    val ConstellationLit = TextStyle(textMotion = TextMotion.Animated, fontWeight = FontWeight.Medium, fontSize = 19.sp, letterSpacing = 0.4.sp)
+    val Star = TextStyle(textMotion = TextMotion.Animated, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+    val Wanderer = TextStyle(textMotion = TextMotion.Animated, fontWeight = FontWeight.Medium, fontSize = 16.sp)
 
     /** Det man tryckt på: namnet blir stort, så att det syns vad som är valt. */
-    val Selected = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 22.sp)
-    val Cardinal = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(800), fontSize = 15.sp)
-    val CardinalMinor = TextStyle(textMotion = TextMotion.Animated, fontFamily = Nunito, fontWeight = FontWeight(700), fontSize = 12.sp)
-}
-
-/** Rörelser. Jelly svänger lite mer än vanliga Expressive-fjädrar: tryck ihop, studsa tillbaka. */
-object SkyMotion {
-    /** Något som sväller ut ur sin knapp (filterpanelen, inställningssidan): rapp, med en svikt förbi. */
-    fun <T> pop() = spring<T>(dampingRatio = 0.62f, stiffness = 620f)
-
-    /** Samma sak på väg tillbaka in i knappen: utan svikt. */
-    fun <T> popClose() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 1000f)
-
-    /** Gelé som svänger: när en yta trycks ihop eller sväller ut. */
-    fun <T> wobble() = spring<T>(dampingRatio = 0.42f, stiffness = 600f)
-    fun <T> bouncy() = spring<T>(dampingRatio = 0.62f, stiffness = 600f)
-    fun <T> settle() = spring<T>(dampingRatio = 0.85f, stiffness = 600f)
-}
-
-/** Rundning efter roll – inte samma radie överallt. */
-object SkyShapes {
-    val Panel = 28.dp
-    val Sheet = 36.dp
-    val Inner = 18.dp
-    val Chip = 12.dp
-}
-
-private val MaterialShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(SkyShapes.Inner),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(SkyShapes.Panel),
-)
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun StellidexTheme(content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(
-        colorScheme = nightSky(),
-        motionScheme = MotionScheme.expressive(),
-        typography = SkyTypography,
-        shapes = MaterialShapes,
-    ) {
-        // Inga grå Android-markeringar (ripple) någonstans i appen: allt man trycker på svarar som gelé.
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null, content = content)
-    }
+    val Selected = TextStyle(textMotion = TextMotion.Animated, fontWeight = FontWeight.Medium, fontSize = 22.sp)
+    val Cardinal = TextStyle(textMotion = TextMotion.Animated, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+    val CardinalMinor = TextStyle(textMotion = TextMotion.Animated, fontWeight = FontWeight.Medium, fontSize = 12.sp)
 }

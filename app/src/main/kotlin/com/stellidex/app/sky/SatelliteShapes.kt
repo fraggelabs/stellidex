@@ -9,8 +9,7 @@ import com.stellidex.app.ui.SkyColors
 
 /*
  * Satelliterna ritas som små siluetter, inte som prickar – annars går de inte att skilja från
- * stjärnorna. Samma matta gelé som resten av appen: ljus kropp, djupare blå solpaneler och en
- * violett skugga rakt under.
+ * stjärnorna: ljus kropp, djupare blå solpaneler och en mörk skugga rakt under.
  *
  * Formerna ritas i enheter (−1…1 längs färdriktningen) och skalas och vrids på plats.
  */
@@ -70,7 +69,7 @@ private fun DrawScope.drawParts(parts: List<Part>, at: Offset, scale: Float, rot
     withTransform({
         translate(at.x, at.y + scale * 0.14f)
         rotate(rotationDeg, pivot = Offset.Zero)
-    }) { parts { SkyColors.Shadow.copy(alpha = 0.55f * alpha) } }
+    }) { parts { androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f * alpha) } }
     withTransform({
         translate(at.x, at.y)
         rotate(rotationDeg, pivot = Offset.Zero)

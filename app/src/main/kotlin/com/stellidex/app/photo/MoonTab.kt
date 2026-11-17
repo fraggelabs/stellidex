@@ -1,5 +1,9 @@
 package com.stellidex.app.photo
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import com.stellidex.app.ui.Spacing
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,21 +15,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.stellidex.app.R
-import com.stellidex.app.ui.Nunito
-import com.stellidex.app.ui.SkyColors
-import com.stellidex.app.ui.SkyShapes
-import com.stellidex.app.ui.jelly
 import com.stellidex.astro.MoonMonth
 import com.stellidex.astro.MoonNight
 import java.time.Instant
@@ -50,25 +47,22 @@ fun MoonTab(month: MoonMonth?, time: (Long) -> String) {
         if (month == null) return@Column
 
         // Kalendern: sex nätter per rad, med veckodag, datum och fasen.
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .jelly(RoundedCornerShape(SkyShapes.Panel), elevation = 16.dp)
-                .padding(12.dp),
-        ) {
-            Text(stringResource(R.string.photo_moon_calendar), fontFamily = Nunito, fontSize = 15.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurfaceVariant, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
-            month.nights.chunked(6).forEachIndexed { row, nights ->
-                Row(Modifier.fillMaxWidth()) {
-                    nights.forEachIndexed { col, night ->
-                        DayCell(night, cap(night.date.format(weekday)).trimEnd('.'), tonight = row == 0 && col == 0, Modifier.weight(1f))
+        androidx.compose.material3.Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                Text(stringResource(R.string.photo_moon_calendar), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = Spacing.s, bottom = 8.dp))
+                month.nights.chunked(6).forEachIndexed { row, nights ->
+                    Row(Modifier.fillMaxWidth()) {
+                        nights.forEachIndexed { col, night ->
+                            DayCell(night, cap(night.date.format(weekday)).trimEnd('.'), tonight = row == 0 && col == 0, Modifier.weight(1f))
+                        }
+                        repeat(6 - nights.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(6 - nights.size) { Spacer(Modifier.weight(1f)) }
                 }
-            }
-            // Prickarnas betydelse, med prickarna själva.
-            Column(Modifier.padding(start = 6.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Mark(SkyColors.Aurora, stringResource(R.string.photo_moon_landscape_title))
-                Mark(SkyColors.Wanderer, stringResource(R.string.photo_moon_detail_title))
+                // Prickarnas betydelse, med prickarna själva.
+                Column(Modifier.padding(start = Spacing.s, top = Spacing.m), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Mark(MaterialTheme.colorScheme.primary, stringResource(R.string.photo_moon_landscape_title))
+                    Mark(detailDot(), stringResource(R.string.photo_moon_detail_title), hollow = true)
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -76,7 +70,7 @@ fun MoonTab(month: MoonMonth?, time: (Long) -> String) {
         val landscape = month.nights.filter { it.landscapeMillis != null }.take(3)
         Section(
             stringResource(R.string.photo_moon_landscape_title),
-            dot = SkyColors.Aurora,
+            dot = MaterialTheme.colorScheme.primary,
             stringResource(R.string.photo_moon_landscape_why),
             landscape.map { n ->
                 stringResource(
@@ -90,10 +84,11 @@ fun MoonTab(month: MoonMonth?, time: (Long) -> String) {
         val detail = month.nights.filter { it.detail }.take(3)
         Section(
             stringResource(R.string.photo_moon_detail_title),
-            dot = SkyColors.Wanderer,
+            dot = detailDot(),
             stringResource(R.string.photo_moon_detail_why),
             detail.map { n -> stringResource(R.string.photo_moon_detail_row, cap(n.date.format(dayName)), (n.illumination * 100).roundToInt()) }
                 .ifEmpty { listOf(stringResource(R.string.photo_moon_none)) },
+            hollow = true,
         )
         val zone = ZoneId.systemDefault()
         month.nextFullMoonMillis?.let {
@@ -108,46 +103,65 @@ fun MoonTab(month: MoonMonth?, time: (Long) -> String) {
 
 @Composable
 private fun DayCell(night: MoonNight, weekday: String, tonight: Boolean, modifier: Modifier) {
+    // För TalkBack: dagen som en mening, med det prickarna betyder.
+    val description = listOfNotNull(
+        stringResource(R.string.photo_moon_cell_desc, weekday, night.date.dayOfMonth, (night.illumination * 100).roundToInt()),
+        if (night.landscapeMillis != null) stringResource(R.string.photo_moon_landscape_title) else null,
+        if (night.detail) stringResource(R.string.photo_moon_detail_title) else null,
+    ).joinToString(", ")
     Column(
         modifier
-            .padding(2.dp)
-            .then(if (tonight) Modifier.border(1.5.dp, SkyColors.Aurora.copy(alpha = 0.7f), RoundedCornerShape(14.dp)) else Modifier)
-            .padding(vertical = 6.dp),
+            .clearAndSetSemantics { contentDescription = description }
+            .padding(Spacing.xs)
+            .then(if (tonight) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f), MaterialTheme.shapes.large) else Modifier)
+            .padding(vertical = Spacing.s),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(weekday, fontFamily = Nunito, fontSize = 11.sp, fontWeight = FontWeight(700), color = SkyColors.Muted, maxLines = 1)
-        Text(night.date.dayOfMonth.toString(), fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
+        Text(weekday, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(night.date.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         Box(Modifier.padding(top = 4.dp)) { MoonPhase(night.phaseDeg, night.illumination, diameter = 26.dp) }
         // Prickar för nätter som är bra för något särskilt.
-        Row(Modifier.height(10.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (night.landscapeMillis != null) Dot(SkyColors.Aurora)
-            if (night.detail) Dot(SkyColors.Wanderer)
+        Row(Modifier.height(10.dp).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            if (night.landscapeMillis != null) Dot(MaterialTheme.colorScheme.primary)
+            if (night.detail) Dot(detailDot(), hollow = true)
         }
     }
 }
 
+/**
+ * Detaljnätternas prick: en ring i textens färg, så att den skiljer sig från landskapsnätternas fyllda
+ * guldprick både i färg och i form (också i nattläget, där allt är rött).
+ */
 @Composable
-private fun Dot(color: androidx.compose.ui.graphics.Color, diameter: androidx.compose.ui.unit.Dp = 6.dp) {
-    Canvas(Modifier.size(diameter)) { drawCircle(color) }
+private fun detailDot() = MaterialTheme.colorScheme.onSurface
+
+@Composable
+private fun Dot(color: androidx.compose.ui.graphics.Color, diameter: androidx.compose.ui.unit.Dp = 6.dp, hollow: Boolean = false) {
+    Canvas(Modifier.size(diameter)) {
+        if (hollow) {
+            val stroke = 1.5.dp.toPx()
+            drawCircle(color, radius = (size.minDimension - stroke) / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+        } else drawCircle(color)
+    }
 }
 
 /** En prick och vad den betyder. */
 @Composable
-private fun Mark(color: androidx.compose.ui.graphics.Color, text: String) {
+private fun Mark(color: androidx.compose.ui.graphics.Color, text: String, hollow: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Dot(color, 8.dp)
-        Text(text, fontFamily = Nunito, fontSize = 14.sp, lineHeight = 20.sp, color = SkyColors.OnSurfaceVariant)
+        Dot(color, 8.dp, hollow)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun Section(title: String, dot: androidx.compose.ui.graphics.Color? = null, why: String, lines: List<String>) {
-    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+private fun Section(title: String, dot: androidx.compose.ui.graphics.Color? = null, why: String, lines: List<String>, hollow: Boolean = false) {
+    Column(Modifier.fillMaxWidth().padding(top = Spacing.l)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dot?.let { Dot(it, 8.dp) }
-            Text(title, fontFamily = Nunito, fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight(800), color = SkyColors.OnSurface)
+            dot?.let { Dot(it, 8.dp, hollow) }
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         }
-        Text(why, fontFamily = Nunito, fontSize = 14.sp, lineHeight = 20.sp, color = SkyColors.Muted, modifier = Modifier.padding(bottom = 4.dp))
-        lines.forEach { Text(it, fontFamily = Nunito, fontSize = 16.sp, lineHeight = 24.sp, color = SkyColors.OnSurfaceVariant) }
+        Text(why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+        lines.forEach { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

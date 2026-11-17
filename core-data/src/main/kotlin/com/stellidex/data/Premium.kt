@@ -47,8 +47,19 @@ class Premium(private val context: Context, private val scope: CoroutineScope) {
     }
 }
 
-/** Valt färgtema och appikon (id:n; okända id:n blir standard). */
-data class Appearance(val themeId: String = "dusk", val iconId: String = "dusk")
+/** Ljust eller mörkt gränssnitt. Mörkt är standard: appen används ute i mörker. */
+enum class ThemeMode { DARK, LIGHT, SYSTEM }
+
+/**
+ * Utseendet: himmelstemat och appikonen (id:n; okända id:n blir standard), gränssnittets ljusa eller
+ * mörka läge och om telefonens färger (Material You) används i stället för Stellidex egna.
+ */
+data class Appearance(
+    val themeId: String = "dusk",
+    val iconId: String = "dusk",
+    val themeMode: ThemeMode = ThemeMode.DARK,
+    val dynamicColor: Boolean = false,
+)
 
 class AppearanceSettings(private val context: Context, private val scope: CoroutineScope) {
 
@@ -60,7 +71,12 @@ class AppearanceSettings(private val context: Context, private val scope: Corout
     init {
         scope.launch {
             val saved = context.settingsStore.data.first()
-            _appearance.value = Appearance(saved[THEME] ?: "dusk", saved[ICON] ?: "dusk")
+            _appearance.value = Appearance(
+                themeId = saved[THEME] ?: "dusk",
+                iconId = saved[ICON] ?: "dusk",
+                themeMode = saved[MODE]?.let { m -> ThemeMode.entries.firstOrNull { it.name == m } } ?: ThemeMode.DARK,
+                dynamicColor = saved[DYNAMIC] ?: false,
+            )
             loaded.value = true
         }
     }
@@ -72,6 +88,10 @@ class AppearanceSettings(private val context: Context, private val scope: Corout
 
     fun setIcon(id: String) = update { it.copy(iconId = id) }
 
+    fun setThemeMode(mode: ThemeMode) = update { it.copy(themeMode = mode) }
+
+    fun setDynamicColor(on: Boolean) = update { it.copy(dynamicColor = on) }
+
     private fun update(change: (Appearance) -> Appearance) {
         val next = change(_appearance.value)
         _appearance.value = next
@@ -79,6 +99,8 @@ class AppearanceSettings(private val context: Context, private val scope: Corout
             context.settingsStore.edit {
                 it[THEME] = next.themeId
                 it[ICON] = next.iconId
+                it[MODE] = next.themeMode.name
+                it[DYNAMIC] = next.dynamicColor
             }
         }
     }
@@ -86,5 +108,7 @@ class AppearanceSettings(private val context: Context, private val scope: Corout
     private companion object {
         val THEME = stringPreferencesKey("theme")
         val ICON = stringPreferencesKey("app_icon")
+        val MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC = booleanPreferencesKey("dynamic_color")
     }
 }

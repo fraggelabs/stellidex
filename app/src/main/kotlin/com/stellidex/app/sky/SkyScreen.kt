@@ -1,42 +1,41 @@
 package com.stellidex.app.sky
 
+import com.stellidex.app.ui.fadeOutEffect
+import com.stellidex.app.ui.fadeInEffect
+import com.stellidex.app.ui.popOut
+import com.stellidex.app.ui.popIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.window.core.layout.WindowSizeClass
+import com.stellidex.app.ui.Spacing
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.widthIn
-import com.stellidex.app.ui.jelly
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
 
 import kotlinx.coroutines.delay
 
-import kotlinx.coroutines.flow.collectLatest
 
-import androidx.compose.animation.core.spring
 
-import androidx.compose.animation.core.Animatable
 
-import androidx.compose.foundation.layout.systemBarsPadding
 
-import androidx.compose.runtime.derivedStateOf
-import com.stellidex.app.settings.SettingsPanelContent
 import com.stellidex.app.settings.AboutSheet
 import com.stellidex.app.settings.AppearanceSheet
 import com.stellidex.app.settings.LocationSheet
 import com.stellidex.app.settings.MissingLocationCard
 import com.stellidex.app.settings.PremiumSheet
 import com.stellidex.app.ui.SkyColors
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.stellidex.app.ui.StellidexSheet
 
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -53,11 +52,8 @@ import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
@@ -78,7 +74,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
@@ -95,7 +90,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stellidex.app.R
-import com.stellidex.app.ui.SkyShapes
 import com.stellidex.astro.RAD_TO_DEG
 import com.stellidex.astro.SkyCalculator
 import com.stellidex.render.FrameCamera
@@ -106,14 +100,13 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
-import kotlin.math.roundToInt
 
 /**
  * Appens huvudskärm: himlen kant-i-kant med några få runda knappar i hörnen, som i Google Maps.
  *
  *  - Uppe till vänster: kompassen (vart man tittar, och följ telefonen). Uppe till höger: sök.
  *  - Nere till vänster: inställningar. Nere till höger: filter.
- *  - Snabbåtgärderna fälls ut som gelé ur sina knappar (se [JellyPopout]).
+ *  - Lagren, sökningen, tiden och kalibreringen öppnas som Materials bottenark.
  *  - Stjärnbilden mitt i bild tonas upp mjukt medan man rör telefonen.
  *  - Trycker man på något glider ett ark upp med det viktigaste; drar man arket uppåt kommer all fakta.
  */
@@ -174,7 +167,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     // svartröda himlen. (Att dölja fälten helt visar en vit systemruta första gången – fel i mörker.)
     val night by androidx.compose.animation.core.animateFloatAsState(
         if (nightMode) 1f else 0f,
-        androidx.compose.animation.core.tween(350),
+        androidx.compose.material3.MaterialTheme.motionScheme.slowEffectsSpec(),
         label = "natt",
     )
     LaunchedEffect(night) { renderer.nightMode = night }
@@ -254,6 +247,11 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     var showLayers by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    val searchState = androidx.compose.material3.rememberSearchBarState()
+    // Medan sökningen är öppen står himlen still: stjärnorna och namnen ritas inte om varje bildruta.
+    // Namnen ritas på samma tråd som sökningen, och annars konkurrerar de om tiden och sökningens
+    // animering hackar. Stjärnorna fryses också, så att de stämmer med namnen.
+    LaunchedEffect(glView, showSearch) { glView?.frozen = showSearch }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showLocation by rememberSaveable { mutableStateOf(false) }
@@ -265,26 +263,6 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     // Bara en panel i taget.
     val openSettings = { showLayers = false; showCalibration = false; showSearch = false; showTime = false; showSettings = true }
     val openTime = { showLayers = false; showCalibration = false; showSearch = false; showSettings = false; showTime = true }
-    // Var knapparna sitter på skärmen, så att panelerna kan växa ut ur dem.
-    var layersAnchor by remember { mutableStateOf<Rect?>(null) }
-    var calibrationAnchor by remember { mutableStateOf<Rect?>(null) }
-    var settingsAnchor by remember { mutableStateOf<Rect?>(null) }
-    var searchAnchor by remember { mutableStateOf<Rect?>(null) }
-    var timeAnchor by remember { mutableStateOf<Rect?>(null) }
-    // Sökknappen sitter uppe till höger och panelen fälls ut nedåt, så tangentbordet kommer aldrig
-    // i vägen. Knapparna följer bara systemfälten, inte tangentbordet, så inget flyttar sig.
-    val keyboard = LocalSoftwareKeyboardController.current
-    // Knappen är en del av panelens gelé ända tills panelen är helt inne igen.
-    val layersPopout = rememberPopoutState(showLayers)
-    val calibrationPopout = rememberPopoutState(showCalibration)
-    val settingsPopout = rememberPopoutState(showSettings)
-    val searchPopout = rememberPopoutState(showSearch)
-    val timePopout = rememberPopoutState(showTime)
-    val timeMerged by remember { derivedStateOf { timePopout.mergeAmount } }
-    val layersMerged by remember { derivedStateOf { layersPopout.mergeAmount } }
-    val calibrationMerged by remember { derivedStateOf { calibrationPopout.mergeAmount } }
-    val settingsMerged by remember { derivedStateOf { settingsPopout.mergeAmount } }
-    val searchMerged by remember { derivedStateOf { searchPopout.mergeAmount } }
     LaunchedEffect(selection) { if (selection != null) { showSettings = false; showSearch = false; showTime = false } }
 
     val placedLabels = remember { ArrayList<PlacedLabel>() }
@@ -325,8 +303,14 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
 
     // Bred, låg skärm (telefonen liggande, surfplattan liggande): faktakortet blir en panel vid
     // sidan, så att himlen och det man tryckt på syns bredvid. Stående behåller arket nerifrån.
+    // Brytpunkten från Material (medium, 600 dp), och liggande.
     val windowSize = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
-    val wide = with(density) { windowSize.width.toDp() >= 600.dp } && windowSize.width > windowSize.height
+    val sizeClass = androidx.compose.material3.adaptive.currentWindowAdaptiveInfo().windowSizeClass
+    val wide = sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) && windowSize.width > windowSize.height
+    // Dockad sökning där skärmen är minst medium både på bredden och höjden (plattan). En telefon
+    // liggande är bred men låg: där behövs hela skärmen för förslagen ovanför tangentbordet.
+    val dockedSearch = sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+        sizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
     val sidePanelWidth = with(density) { minOf(400.dp, windowSize.width.toDp() * 0.45f) }
     val currentWide by androidx.compose.runtime.rememberUpdatedState(wide)
 
@@ -337,39 +321,6 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     LaunchedEffect(Unit) {
         snapshotFlow { sheetState.currentValue }.collect { value ->
             if (value == SheetValue.Hidden && !currentWide && viewModel.selection.value != null) viewModel.select(null)
-        }
-    }
-    // Arkets gelé-gung: en fjäder som räknas om varje bildruta och drivs av arkets acceleration.
-    // När arket sätter fart släpar gelén efter (trycks ihop), när det bromsar fortsätter den (sträcks
-    // ut) och svänger sedan mjukt tillbaka – vid öppning, stängning och när man drar upp det.
-    val sheetJiggle = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(sheetState) {
-        var lastOffset = Float.NaN
-        var lastVelocity = 0f
-        var lastTime = 0L
-        var stretch = 0f
-        var stretchVelocity = 0f
-        while (true) {
-            withFrameNanos { now ->
-                val offset = runCatching { sheetState.requireOffset() }.getOrDefault(Float.NaN)
-                if (lastTime != 0L && !offset.isNaN() && !lastOffset.isNaN()) {
-                    val dt = ((now - lastTime) / 1e9f).coerceIn(0.004f, 0.05f)
-                    // Uppåt är positiv hastighet. Utjämnad, så att enstaka ojämna bildrutor inte rycker.
-                    val velocity = lastVelocity + (-(offset - lastOffset) / dt - lastVelocity) * 0.45f
-                    val acceleration = (velocity - lastVelocity) / dt
-                    lastVelocity = velocity
-                    val force = -SHEET_STIFFNESS * stretch - SHEET_DAMPING * stretchVelocity - acceleration / SHEET_ACCEL_FOR_FULL_STRETCH * SHEET_STIFFNESS
-                    stretchVelocity += force * dt
-                    stretch = (stretch + stretchVelocity * dt).coerceIn(-1f, 1f)
-                    if (kotlin.math.abs(stretch) < 0.0005f && kotlin.math.abs(stretchVelocity) < 0.01f) {
-                        stretch = 0f
-                        stretchVelocity = 0f
-                    }
-                    if (sheetJiggle.floatValue != stretch) sheetJiggle.floatValue = stretch
-                }
-                lastOffset = offset
-                lastTime = now
-            }
         }
     }
     // Siktesläget: det som hamnar i ringen mitt i bild visas i arket. Ringen fäster först när man
@@ -425,9 +376,10 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     BottomSheetScaffold(
         scaffoldState = scaffoldState,
         sheetPeekHeight = peekHeight + navBar,
-        sheetShape = RoundedCornerShape(topStart = SkyShapes.Sheet, topEnd = SkyShapes.Sheet),
+        sheetShape = androidx.compose.material3.BottomSheetDefaults.ExpandedShape,
         sheetContainerColor = Color.Transparent,
-        sheetShadowElevation = 0.dp, // arkets gelé ritar sin egen violetta skugga
+        sheetContentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+        sheetShadowElevation = 0.dp, // arket ritar sin egen yta (ObjectSheetContent)
         sheetDragHandle = null,
         sheetMaxWidth = 640.dp,
         containerColor = Color.Black,
@@ -436,13 +388,8 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
             if (details != null && !wide) {
                 Box(
                     Modifier.graphicsLayer {
-                        // Gelé: sträckt (högre och smalare) när arket far uppåt, hoptryckt när det far
-                        // nedåt. Från nederkanten, så att det är överkanten som gungar.
-                        val j = sheetJiggle.floatValue
-                        scaleY = 1f + 0.035f * j
-                        scaleX = 1f - 0.025f * j
+                        // Arket ligger utanför himlens lager, så nattfiltret läggs på här.
                         renderEffect = nightFilter
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                     },
                 ) {
                     ObjectSheetContent(details, onClose = { viewModel.select(null) }, onPeekHeight = { peekHeight = it }, collapsed = sheetState.targetValue != SheetValue.Expanded)
@@ -451,6 +398,15 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
         },
     ) {
         Box(Modifier.fillMaxSize()) {
+            // Sökningens osynliga sökrad över knappraden, underst så att den aldrig tar emot tryck.
+            SkySearchAnchor(
+                searchState,
+                if (dockedSearch) {
+                    Modifier.align(Alignment.TopEnd).windowInsetsPadding(barsInsets).padding(end = Spacing.l, top = Spacing.xs).width(DOCKED_SEARCH_WIDTH)
+                } else {
+                    Modifier.windowInsetsPadding(barsInsets).padding(start = Spacing.l, end = Spacing.l, top = Spacing.xs).fillMaxWidth()
+                },
+            )
             AndroidView(
                 factory = { context -> SkyGlView(context, renderer).also { glView = it } },
                 modifier = Modifier.fillMaxSize(),
@@ -468,6 +424,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 deepSkyLabels = viewModel.deepSkyLabels,
                 deepSkyTypes = viewModel.deepSkyTypes,
                 skyNow = viewModel::skyNow,
+                running = !showSearch,
                 satellites = satellites,
                 compassShort = compassShort,
                 selection = selection,
@@ -541,99 +498,23 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                     },
             )
 
-            // Snabbåtgärder som fälls ut ur sin knapp och sitter ihop med den (en i taget).
-            JellyPopout(
-                visible = showLayers,
-                state = layersPopout,
-                anchor = layersAnchor,
-                anchorRadius = 26.dp,
-                direction = PopoutDirection.ABOVE,
-                onDismiss = { showLayers = false },
-            ) {
-                LayersPanelContent(layers, onChange = viewModel::updateLayers)
-            }
-            JellyPopout(
-                visible = showCalibration,
-                state = calibrationPopout,
-                anchor = calibrationAnchor,
-                anchorRadius = 20.dp,
-                direction = PopoutDirection.UNDER_PILL,
-                onDismiss = { showCalibration = false },
-            ) {
-                CalibrationPanelContent(onDismiss = { showCalibration = false })
-            }
-            JellyPopout(
-                visible = showSettings,
-                state = settingsPopout,
-                anchor = settingsAnchor,
-                anchorRadius = 26.dp,
-                direction = PopoutDirection.ABOVE,
-                onDismiss = { showSettings = false },
-            ) {
-                SettingsPanelContent(viewModel, onDismiss = { showSettings = false }, onAbout = { showSettings = false; showAbout = true }, onAppearance = { showSettings = false; showAppearance = true }, onLocation = { showSettings = false; showLocation = true })
-            }
-            JellyPopout(
-                visible = showTime,
-                state = timePopout,
-                anchor = timeAnchor,
-                anchorRadius = 22.dp,
-                direction = PopoutDirection.BELOW,
-                onDismiss = { showTime = false },
-                width = 480.dp,
-                wide = true,
-            ) {
-                TimePanelContent(fixedTime, location.geo, onChange = viewModel::setSkyTime)
-            }
-            JellyPopout(
-                visible = showSearch,
-                state = searchPopout,
-                anchor = searchAnchor,
-                anchorRadius = 26.dp,
-                direction = PopoutDirection.BELOW,
-                onDismiss = { keyboard?.hide(); showSearch = false },
-                // En liten panel: bara förslagen och sökfältet.
-                width = 300.dp,
-            ) {
-                // ISS går att söka fram när den visas (den flyttar sig, men namnet räcker här).
-                val iss = satellites.firstOrNull { it.isIss }
-                val targets = remember(bodyLabels, iss != null) {
-                    listOfNotNull(iss?.let { SearchTarget(it.labelAt(viewModel.skyNow()), SkyColors.Satellite) }) +
-                    bodyLabels.map { SearchTarget(it, SkyColors.Wanderer) } +
-                        viewModel.starLabels.map { SearchTarget(it, SkyColors.Star) } +
-                        viewModel.constellationLabels.map { SearchTarget(it, SkyColors.Constellation) } +
-                        SearchTarget(viewModel.andromedaLabel, SkyColors.Star) +
-                        viewModel.deepSkyLabels.map { SearchTarget(it, SkyColors.Star) }
-                }
-                SearchPanelContent(
-                    targets = targets,
-                    popular = popularTargets(targets),
-                    onPick = { obj ->
-                        keyboard?.hide()
-                        showSearch = false
-                        aiming = false // ett sökt objekt ska stå kvar, inte bytas av ringen
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        viewModel.select(obj)
-                    },
-                )
-            }
-
             // --- Knappar ovanpå himlen ---
 
             // Uppe till vänster: kompassen, som också börjar följa telefonen när man trycker på den.
             // Den tonas bort medan sökpanelen är öppen, eftersom panelen breder ut sig dit.
             AnimatedVisibility(
-                visible = !showSearch && !showTime,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                visible = true,
+                enter = fadeInEffect(),
+                exit = fadeOutEffect(),
                 modifier = Modifier.align(Alignment.TopStart),
             ) {
             Column(
                 modifier = Modifier
                     .windowInsetsPadding(barsInsets)
                     .padding(start = 16.dp, top = 8.dp, end = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
                     CompassButton(
                         heading = { heading },
                         words = compassShort,
@@ -642,7 +523,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                         onClick = { viewModel.followDevice() },
                     )
                     // Siktesläget bredvid kompassen: man siktar med telefonen, så läget börjar följa den.
-                    JellyButton(
+                    SkyIconButton(
                         R.drawable.ic_aim,
                         stringResource(R.string.action_aim),
                         onClick = {
@@ -659,17 +540,15 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                         size = SECONDARY_BUTTON,
                     )
                 }
-                AnimatedVisibility(visible = following && headingQuality == HeadingQuality.POOR, enter = fadeIn(), exit = fadeOut()) {
+                AnimatedVisibility(visible = following && headingQuality == HeadingQuality.POOR, enter = fadeInEffect(), exit = fadeOutEffect()) {
                     StatusPill(
                         stringResource(R.string.chip_calibrate),
                         R.drawable.ic_compass,
-                        onClick = { showLayers = false; showSearch = false; showCalibration = !showCalibration },
-                        merged = calibrationMerged,
-                        modifier = Modifier.onGloballyPositioned { calibrationAnchor = it.boundsInRoot() },
+                        onClick = { showLayers = false; showSearch = false; showCalibration = true },
                     )
                 }
                 // Himlen visar en annan tid än nu: säg det, och ett tryck öppnar tidspanelen.
-                AnimatedVisibility(visible = fixedTime != null && !showTime, enter = fadeIn(), exit = fadeOut()) {
+                AnimatedVisibility(visible = fixedTime != null, enter = fadeInEffect(), exit = fadeOutEffect()) {
                     val context = androidx.compose.ui.platform.LocalContext.current
                     val shownTime = fixedTime ?: 0L
                     val zone = java.time.ZoneId.systemDefault()
@@ -681,130 +560,108 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 }
                 // En ort man valt själv (inte telefonens plats): visa vilken, diskret, så att man vet
                 // varifrån himlen räknas.
-                AnimatedVisibility(visible = location.source == com.stellidex.data.LocationSource.PLACE && !showTime, enter = fadeIn(), exit = fadeOut()) {
+                AnimatedVisibility(visible = location.source == com.stellidex.data.LocationSource.PLACE, enter = fadeInEffect(), exit = fadeOutEffect()) {
                     StatusPill(location.placeName.orEmpty(), R.drawable.ic_location, onClick = { showLocation = true })
                 }
             }
             }
 
-            // Uppe till höger: hitta något på himlen. Panelen fälls ut nedåt, bort från tangentbordet,
-            // så att den aldrig behöver flytta sig. Valet visas sedan med en pil på himlen.
-            // På bred skärm går den undan medan faktapanelen ligger där.
+            // Uppe till höger: tiden och sökningen. Ett sökt objekt visas sedan med en pil på himlen.
+            // På bred skärm går knapparna undan medan faktapanelen ligger där.
             AnimatedVisibility(
                 visible = !(wide && selection != null),
-                enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f),
+                enter = popIn(0.8f),
+                exit = popOut(0.8f),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .windowInsetsPadding(barsInsets)
-                    .padding(end = 16.dp, top = 6.dp),
+                    .padding(end = Spacing.l, top = Spacing.xs),
             ) {
-                // Tiden bredvid sökningen, en aning mindre (som siktet vid kompassen). Den lyser mint
-                // när himlen visar en annan tid än nu.
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AnimatedVisibility(visible = !showSearch, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
-                        JellyButton(
-                            R.drawable.ic_clock,
-                            stringResource(R.string.action_time),
-                            onClick = { if (showTime) showTime = false else openTime() },
-                            // Mint betyder här att himlen visar en annan tid än nu – inte att panelen är öppen.
-                            active = fixedTime != null,
-                            merged = timeMerged,
-                            highlightWhenOpen = false,
-                            size = SECONDARY_BUTTON,
-                            modifier = Modifier.onGloballyPositioned { timeAnchor = it.boundsInRoot() },
-                        )
-                    }
-                    // Medan tidspanelen är öppen ligger den under sökknappen: knappen tonas bort men behåller
-                    // sin plats, så att klockknappen inte flyttar sig. Ett tryck där stänger tidspanelen.
-                    val searchAlpha by androidx.compose.animation.core.animateFloatAsState(if (showTime) 0f else 1f, label = "sök")
-                    JellyButton(
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                    // Klockan är fylld när himlen visar en annan tid än nu.
+                    SkyIconButton(
+                        R.drawable.ic_clock,
+                        stringResource(R.string.action_time),
+                        onClick = openTime,
+                        active = fixedTime != null,
+                        size = SECONDARY_BUTTON,
+                    )
+                    SkyIconButton(
                         R.drawable.ic_search,
                         stringResource(R.string.action_search),
-                        onClick = {
-                            if (showTime) {
-                                showTime = false
-                            } else if (showSearch) {
-                                keyboard?.hide(); showSearch = false
-                            } else {
-                                showLayers = false; showCalibration = false; showSettings = false; showTime = false; showSearch = true
-                            }
-                        },
-                        merged = searchMerged,
-                        modifier = Modifier.graphicsLayer { alpha = searchAlpha }.onGloballyPositioned { searchAnchor = it.boundsInRoot() },
+                        onClick = { showLayers = false; showCalibration = false; showSettings = false; showTime = false; showSearch = true },
+                        size = SECONDARY_BUTTON,
                     )
                 }
             }
 
-            // Nere till vänster: inställningar, en panel som fälls ut snett uppåt ur knappen, och
-            // bredvid den fotoläget – en aning mindre, som siktesläget bredvid kompassen.
+            // Nere i mitten: Materials flytande verktygsrad med inställningar, fotoläget och lagren.
             AnimatedVisibility(
-                visible = selection == null && !showLayers, // ur vägen när filterpanelen breder ut sig hit
-                enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f),
-                modifier = Modifier.align(Alignment.BottomStart).windowInsetsPadding(barsInsets).padding(start = 16.dp, bottom = 16.dp),
+                visible = selection == null,
+                enter = popIn(0.8f),
+                exit = popOut(0.8f),
+                modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(barsInsets).padding(bottom = 16.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    JellyButton(
-                        R.drawable.ic_settings,
-                        stringResource(R.string.action_settings),
-                        onClick = { if (showSettings) showSettings = false else openSettings() },
-                        merged = settingsMerged,
-                        modifier = Modifier.onGloballyPositioned { settingsAnchor = it.boundsInRoot() },
-                    )
-                    // Inställningspanelen breder ut sig över den här platsen, så knappen går undan då.
-                    AnimatedVisibility(visible = !showSettings, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f)) {
-                        var photoCenter by remember { mutableStateOf(Offset.Zero) }
-                        Box {
-                            JellyButton(
-                                R.drawable.ic_camera,
-                                stringResource(R.string.action_photo),
-                                onClick = { showSearch = false; showCalibration = false; if (premium) onOpenPhoto(photoCenter) else showPremium = true },
-                                size = SECONDARY_BUTTON,
-                                modifier = Modifier.onGloballyPositioned { photoCenter = it.boundsInRoot().center },
-                            )
-                            // Hänglåset, som på temana och ikonerna: fotoläget ingår i Premium.
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = !premium,
-                                enter = fadeIn() + scaleIn(initialScale = 0.6f),
-                                exit = fadeOut() + scaleOut(targetScale = 0.6f),
-                                modifier = Modifier.align(Alignment.TopEnd).then(Modifier.offset(x = 4.dp, y = (-4).dp)),
-                            ) {
-                                Box(
-                                    Modifier
-                                        .size(20.dp)
-                                        .jelly(androidx.compose.foundation.shape.CircleShape, elevation = 3.dp, sheen = false),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.appearance_locked), tint = SkyColors.OnSurface, modifier = Modifier.size(11.dp))
-                                }
+                androidx.compose.material3.HorizontalFloatingToolbar(expanded = true) {
+                    androidx.compose.material3.IconButton(onClick = openSettings) {
+                        Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.action_settings))
+                    }
+                    var photoCenter by remember { mutableStateOf(Offset.Zero) }
+                    androidx.compose.material3.IconButton(
+                        onClick = { showSearch = false; showCalibration = false; if (premium) onOpenPhoto(photoCenter) else showPremium = true },
+                        modifier = Modifier.onGloballyPositioned { photoCenter = it.boundsInRoot().center },
+                    ) {
+                        // Hänglåset som märke: fotoläget ingår i Premium.
+                        androidx.compose.material3.BadgedBox(badge = {
+                            if (!premium) androidx.compose.material3.Badge {
+                                Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.appearance_locked), modifier = Modifier.size(10.dp))
                             }
+                        }) {
+                            Icon(painterResource(R.drawable.ic_camera), contentDescription = stringResource(R.string.action_photo))
                         }
+                    }
+                    androidx.compose.material3.IconButton(onClick = { showCalibration = false; showSearch = false; showLayers = true }) {
+                        Icon(painterResource(R.drawable.ic_layers), contentDescription = stringResource(R.string.action_layers))
                     }
                 }
             }
 
-            // Nere till höger: filter, där tummen når strömbrytarna. Panelen fälls ut snett uppåt.
-            AnimatedVisibility(
-                visible = selection == null && !showSettings, // ur vägen när inställningspanelen breder ut sig hit
-                enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f),
-                modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(barsInsets).padding(end = 16.dp, bottom = 16.dp),
-            ) {
-                JellyButton(
-                    R.drawable.ic_layers,
-                    stringResource(R.string.action_layers),
-                    onClick = {
-                        if (showLayers) {
-                            showLayers = false
-                        } else {
-                            showCalibration = false; showSettings = false; showSearch = false; showLayers = true
-                        }
-                    },
-                    merged = layersMerged,
-                    modifier = Modifier.onGloballyPositioned { layersAnchor = it.boundsInRoot() },
-                )
+            // Lagren, kalibreringen och tiden: Materials modala bottenark (ui/Sheets.kt),
+            // med nattläget rätt i arkets eget fönster.
+            StellidexSheet(showLayers, onDismissRequest = { showLayers = false }) {
+                LayersPanelContent(layers, onChange = viewModel::updateLayers)
             }
+            StellidexSheet(showCalibration, onDismissRequest = { showCalibration = false }) {
+                CalibrationPanelContent(onDismiss = { showCalibration = false })
+            }
+            StellidexSheet(showTime, onDismissRequest = { showTime = false }) {
+                TimePanelContent(fixedTime, location.geo, onChange = viewModel::setSkyTime)
+            }
+            // Sökningen: Materials helskärmssökning, utfälld från sökknappen (SearchPanel.kt).
+            SkySearch(
+                state = searchState,
+                docked = dockedSearch,
+                visible = showSearch,
+                onClosed = { showSearch = false },
+                targets = {
+                    // ISS går att söka fram när den visas (den flyttar sig, men namnet räcker här).
+                    val iss = satellites.firstOrNull { it.isIss }
+                    remember(bodyLabels, iss != null) {
+                        listOfNotNull(iss?.let { SearchTarget(it.labelAt(viewModel.skyNow()), SkyColors.Satellite) }) +
+                            bodyLabels.map { SearchTarget(it, SkyColors.Wanderer) } +
+                            viewModel.starLabels.map { SearchTarget(it, SkyColors.Star) } +
+                            viewModel.constellationLabels.map { SearchTarget(it, SkyColors.Constellation) } +
+                            SearchTarget(viewModel.andromedaLabel, SkyColors.Star) +
+                            viewModel.deepSkyLabels.map { SearchTarget(it, SkyColors.Star) }
+                    }
+                },
+                onPick = { obj ->
+                    showSearch = false
+                    aiming = false // ett sökt objekt ska stå kvar, inte bytas av ringen
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    viewModel.select(obj)
+                },
+            )
 
             // Faktakortet som sidopanel på bred skärm. Ovanpå knapparna, så att de dyker fram bakom
             // panelen när den glider ut i stället för att ligga över den.
@@ -812,17 +669,34 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 ObjectSidePanel(selection, barsInsets, sidePanelWidth, onClose = { viewModel.select(null) })
             }
 
-            // Om Stellidex: ett ark över allt, inne i nattlagret så att det också blir rött.
+            // Prov: inställningarna som en egen sida i Material 3 Expressive (glider in från sidan,
+            // som en vanlig Android-sida). Arken för plats, utseende och Om öppnas ovanpå den.
+            AnimatedVisibility(
+                visible = showSettings,
+                enter = slideInHorizontally(androidx.compose.material3.MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 8 } + fadeInEffect(),
+                exit = slideOutHorizontally(androidx.compose.material3.MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 8 } + fadeOutEffect(),
+            ) {
+                com.stellidex.app.settings.SettingsPage(
+                    viewModel,
+                    onBack = { showSettings = false },
+                    onAbout = { showAbout = true },
+                    onAppearance = { showAppearance = true },
+                    onLocation = { showLocation = true },
+                    backEnabled = !showAbout && !showAppearance && !showLocation && !showPremium,
+                )
+            }
+            // Arken från inställningarna. Över en ljus inställningssida får statusfältet mörka ikoner.
+            val overLightPage = showSettings && !com.stellidex.app.ui.LocalDarkTheme.current
             AboutSheet(
                 visible = showAbout,
-                topInset = with(density) { barsInsets.getTop(this).toDp() },
+                lightBehindStatusBar = overLightPage,
                 onClose = { showAbout = false },
                 premium = premium,
                 onTestPremium = viewModel::setTestPremium,
             )
             AppearanceSheet(
                 visible = showAppearance,
-                topInset = with(density) { barsInsets.getTop(this).toDp() },
+                lightBehindStatusBar = overLightPage,
                 themeId = appearance.themeId,
                 iconId = appearance.iconId,
                 premium = premium,
@@ -830,12 +704,16 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 onIcon = viewModel::setIcon,
                 onPremium = { showPremium = true },
                 onClose = { showAppearance = false },
+                themeMode = appearance.themeMode,
+                dynamicColor = appearance.dynamicColor,
+                onThemeMode = viewModel::setThemeMode,
+                onDynamicColor = viewModel::setDynamicColor,
             )
             // Utan plats: ett kort över knapparna längst ner, tills man gett telefonens plats eller valt en ort.
             AnimatedVisibility(
                 visible = location.missing && selection == null && !showSettings && !showLayers && !showSearch && !showTime,
-                enter = fadeIn() + scaleIn(initialScale = 0.9f),
-                exit = fadeOut() + scaleOut(targetScale = 0.9f),
+                enter = popIn(0.9f),
+                exit = popOut(0.9f),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(barsInsets)
@@ -846,7 +724,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
             }
             LocationSheet(
                 visible = showLocation,
-                topInset = with(density) { barsInsets.getTop(this).toDp() },
+                lightBehindStatusBar = overLightPage,
                 location = location,
                 hasPermission = viewModel::hasLocationPermission,
                 useDevice = viewModel::useDeviceLocation,
@@ -856,7 +734,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
             )
             PremiumSheet(
                 visible = showPremium,
-                topInset = with(density) { barsInsets.getTop(this).toDp() },
+                lightBehindStatusBar = overLightPage,
                 premium = premium,
                 onClose = { showPremium = false },
             )
@@ -945,12 +823,9 @@ private const val AIM_RELEASE_MS = 700L
 private const val BODY_TOUCH_RADIUS_DP = 34f
 private const val STAR_TOUCH_RADIUS_DP = 26f
 
-/** Arkets gelé: fjäderns styvhet och dämpning (ungefär fyra svängningar per sekund, dämpas snabbt). */
-private const val SHEET_STIFFNESS = 650f
-private const val SHEET_DAMPING = 2f * 0.5f * 25.5f
-
-/** Hur kraftigt arket ska accelerera (pixlar per sekund²) för att gelén ska sträckas ut fullt. */
-private const val SHEET_ACCEL_FOR_FULL_STRETCH = 90000f
 
 /** Knappar som hör till en större granne (siktesläget vid kompassen, fotoläget vid inställningar). */
-private val SECONDARY_BUTTON = 44.dp
+private val SECONDARY_BUTTON = 48.dp
+
+/** Den dockade sökningens bredd på plattan (Materials sökfält är 360–720 dp brett). */
+private val DOCKED_SEARCH_WIDTH = 412.dp

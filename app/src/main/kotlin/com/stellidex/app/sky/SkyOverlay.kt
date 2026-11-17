@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -31,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import com.stellidex.app.ui.SkyColors
 import com.stellidex.astro.SolarBody
 import com.stellidex.app.ui.SkyLabelStyles
-import com.stellidex.app.ui.SkyMotion
 import com.stellidex.data.Layers
 import com.stellidex.render.FrameCamera
 import com.stellidex.render.SkyRenderer
@@ -74,6 +72,8 @@ fun SkyOverlay(
     aiming: Boolean = false,
     /** Tiden himlen visar (tidsreglaget), för satelliternas läge. */
     skyNow: () -> Long = { System.currentTimeMillis() },
+    /** false medan himlen står still bakom något (sökningen): då ritas namnen inte om varje bildruta. */
+    running: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
@@ -95,21 +95,23 @@ fun SkyOverlay(
 
     // En räknare som ändras varje bildruta; att läsa den i ritkoden gör att bara ritningen görs om.
     var frameTick by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
-        while (true) withFrameNanos { frameTick = it }
+    LaunchedEffect(running) {
+        if (running) while (true) withFrameNanos { frameTick = it }
     }
 
-    // Valet (och siktets ring) landar med en liten studs.
+    // Valet (och siktets ring) landar med Materials fjäder.
+    val spatial = androidx.compose.material3.MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val effects = androidx.compose.material3.MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val lock = remember { Animatable(0f) }
     LaunchedEffect(selection?.obj) {
         lock.snapTo(0f)
-        if (selection != null) lock.animateTo(1f, SkyMotion.bouncy())
+        if (selection != null) lock.animateTo(1f, spatial)
     }
 
-    // Siktets ring ploppar in när läget slås på och krymper bort när det slås av.
+    // Siktets ring växer fram när läget slås på och tonas bort när det slås av.
     val appear = remember { Animatable(0f) }
     LaunchedEffect(aiming) {
-        appear.animateTo(if (aiming) 1f else 0f, if (aiming) SkyMotion.pop() else SkyMotion.popClose())
+        appear.animateTo(if (aiming) 1f else 0f, if (aiming) spatial else effects)
     }
 
     // Pilen gungar sakta fram och tillbaka mot kanten, så att den syns utan att stressa.
@@ -126,10 +128,10 @@ fun SkyOverlay(
 
     // Skenen ritas med dithering (inga ringar); ett eget shader-objekt per sken.
     val chosenGlow = remember { com.stellidex.app.ui.GlowShader() }
-    val arrowGlow = remember { com.stellidex.app.ui.GlowShader() }
-    val reticleGlow = remember { com.stellidex.app.ui.GlowShader() }
     val satelliteGlow = remember { com.stellidex.app.ui.GlowShader() }
 
+    val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val onSurface = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
     Canvas(modifier.fillMaxSize()) {
         // Kameran för just den här skärmuppdateringen (inte "den senaste"), så att namnen följer himlen.
         val camera = renderer.cameraAt(frameTick) ?: return@Canvas
@@ -193,7 +195,7 @@ fun SkyOverlay(
                 val pop = 0.55f + 0.45f * lock.value
                 val color = when (chosen.kind) {
                     ObjectKind.PLANET, ObjectKind.SUN, ObjectKind.MOON -> SkyColors.Wanderer
-                    ObjectKind.CONSTELLATION -> SkyColors.OnSurface
+                    ObjectKind.CONSTELLATION -> onSurface
                     ObjectKind.SATELLITE -> SkyColors.Satellite
                     else -> SkyColors.Star
                 }
@@ -314,14 +316,14 @@ fun SkyOverlay(
             val target = chosenAt?.takeIf { aiming && chosen?.kind != ObjectKind.CONSTELLATION }
             val t = lock.value.coerceIn(0f, 1f)
             val at = if (target != null) middle + (target - middle) * t else middle
-            drawReticle(at, appear.value, lock.value, locked = target != null, glow = reticleGlow)
+            drawReticle(at, appear.value, lock.value, locked = target != null, accent = accent)
         }
 
         // När det valda inte syns: en pil vid kanten som visar åt vilket håll man ska vända telefonen.
         if (chosen != null && !chosenOnScreen) {
             val d = if (chosenSatellite != null) satDirection.also { chosenSatellite.directionAt(nowMillis, it) } else chosen.direction
             camera.screenDirectionEquatorial(d[0], d[1], d[2], point)
-            drawGuideArrow(guideArea, point[0], point[1], arrowPulse.value, arrowGlow)
+            drawGuideArrow(guideArea, point[0], point[1], arrowPulse.value, accent)
         }
     }
 }
@@ -369,60 +371,34 @@ private fun DrawScope.drawChosenPoint(at: Offset, color: Color, pop: Float, shad
 }
 
 /**
- * Siktesläget: en matt gelé-ring mitt i bilden. Den ploppar in när läget slås på och står svagare
- * medan den letar. När något hamnar i ringen och man håller stilla drar sig ringen åt objektet, blir
- * full mint och landar med en studs – den gungar till en oval ett ögonblick, som en droppe gelé.
- * Ljuset kommer uppifrån som på knapparna: ljus överkant, djupare mint nertill, violett skugga.
+ * Siktesläget: en ring i accentfärgen mitt i bilden. Den står svagare medan den letar; när något
+ * hamnar i ringen och man håller stilla sluter den sig om objektet och blir tydlig.
  *
  * @param appear 0–1 (med översväng) när läget slås på eller av
  * @param lock 0–1 (med översväng) när ringen just fäst på något
  * @param locked om ringen sitter på ett objekt just nu
  */
-private fun DrawScope.drawReticle(center: Offset, appear: Float, lock: Float, locked: Boolean, glow: com.stellidex.app.ui.GlowShader) {
+private fun DrawScope.drawReticle(center: Offset, appear: Float, lock: Float, locked: Boolean, accent: Color) {
     // Medan den letar är ringen lite större (den "fångar" inom sig), fäst sluter den sig om objektet.
     val l = if (locked) lock else 0f
     val baseRadius = RETICLE_RADIUS.toPx() * (1.12f - 0.12f * l.coerceIn(0f, 1f))
-    // Fjädern går förbi 1 och tillbaka: då blir ringen bredare och lägre (och tvärtom).
-    val swing = if (locked) lock - 1f else appear - 1f
     val radius = baseRadius * (0.6f + 0.4f * appear)
-    val rx = radius * (1f + 0.35f * swing)
-    val ry = radius * (1f - 0.35f * swing)
     val alpha = appear.coerceIn(0f, 1f) * (0.55f + 0.45f * l.coerceIn(0f, 1f))
     val ring = (4.dp + 2.dp * l.coerceIn(0f, 1f)).toPx()
-    val oval = Rect(center.x - rx, center.y - ry, center.x + rx, center.y + ry)
-
-    // Ett svagt mint-sken kring ringen (dithrat, inga ränder), starkare när den sitter fast.
-    val halo = radius * 1.75f
-    drawCircle(glow.brush(center, halo, SkyColors.Aurora, inner = 0f, middle = 0.16f * alpha, middleAt = radius / halo), halo, center)
-    // Skuggan: en mjuk mörk kant runt ringen, lika på alla sidor.
-    drawOval(
-        SkyColors.Shadow.copy(alpha = 0.45f * alpha),
-        topLeft = oval.topLeft,
-        size = oval.size,
-        style = Stroke(width = ring + 4.dp.toPx()),
-    )
-    // Själva ringen: matt gelé, ljusare upptill och djupare mint nertill. Ingen glans.
-    drawOval(
-        Brush.verticalGradient(
-            listOf(SkyColors.AuroraTop.copy(alpha = alpha), SkyColors.Aurora.copy(alpha = alpha), androidx.compose.ui.graphics.lerp(SkyColors.Aurora, SkyColors.Dusk, 0.35f).copy(alpha = alpha)),
-            startY = oval.top - ring,
-            endY = oval.bottom + ring,
-        ),
-        topLeft = oval.topLeft,
-        size = oval.size,
-        style = Stroke(width = ring),
-    )
+    // En mörk kant runt ringen, så att den syns mot ljusa delar av himlen.
+    drawCircle(Color.Black.copy(alpha = 0.45f * alpha), radius, center, style = Stroke(width = ring + 4.dp.toPx()))
+    drawCircle(accent.copy(alpha = alpha), radius, center, style = Stroke(width = ring))
 }
 
 /** Hur långt in från varje kant pilen ska hållas (pixlar). */
 class GuideInsets(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
 /**
- * Pilen som guidar till ett valt objekt utanför bild: en riktig pil (spets och skaft) i matt mint-gelé,
+ * Pilen som guidar till ett valt objekt utanför bild: en riktig pil (spets och skaft) i accentfärgen,
  * vid kanten av [area] i riktning ([dx], [dy]) från mitten (skärmens riktningar, y nedåt).
  * Den gungar sakta utåt mot målet.
  */
-private fun DrawScope.drawGuideArrow(area: Rect, dx: Float, dy: Float, pulse: Float, glowShader: com.stellidex.app.ui.GlowShader) {
+private fun DrawScope.drawGuideArrow(area: Rect, dx: Float, dy: Float, pulse: Float, accent: Color) {
     val length = kotlin.math.hypot(dx, dy)
     // Rakt bakom oss finns ingen bästa riktning – vänd dig om, säger en pil nedåt.
     val ux = if (length < 1e-4f) 0f else dx / length
@@ -456,30 +432,14 @@ private fun DrawScope.drawGuideArrow(area: Rect, dx: Float, dy: Float, pulse: Fl
     // Rundade hörn: samma form ritas också med en tjock, rund kantlinje.
     val round = Stroke(width = 6.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round)
 
-    // Ett svagt sken, så att pilen syns mot himlen utan att bli en grumlig fläck.
-    val glowCenter = tip - Offset(ux, uy) * (head * 0.9f)
-    drawCircle(glowShader.brush(glowCenter, head * 2.2f, SkyColors.Aurora, inner = 0.18f, middle = 0.09f, middleAt = 0.5f), head * 2.2f, glowCenter)
-    val shadowDrop = 4.dp.toPx()
-    // Skuggan: rakt nedåt på skärmen, oavsett vart pilen pekar.
-    withTransform({
-        translate(tip.x, tip.y + shadowDrop)
-        rotate(angle, pivot = Offset.Zero)
-    }) {
-        drawPath(arrow, SkyColors.Shadow.copy(alpha = 0.6f))
-        drawPath(arrow, SkyColors.Shadow.copy(alpha = 0.6f), style = round)
-    }
     withTransform({
         translate(tip.x, tip.y)
         rotate(angle, pivot = Offset.Zero)
     }) {
-        // Matt gelé: ljusare längs ena sidan och djupare mint längs den andra, ingen glans.
-        val body = Brush.verticalGradient(
-            listOf(SkyColors.AuroraTop, SkyColors.Aurora, androidx.compose.ui.graphics.lerp(SkyColors.Aurora, SkyColors.Dusk, 0.35f)),
-            startY = -halfHead,
-            endY = halfHead,
-        )
-        drawPath(arrow, body)
-        drawPath(arrow, body, style = round)
+        // En mörk kant runt pilen, så att den syns mot himlen, och sedan pilen i accentfärgen.
+        drawPath(arrow, Color.Black.copy(alpha = 0.5f), style = Stroke(width = 10.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round))
+        drawPath(arrow, accent)
+        drawPath(arrow, accent, style = round)
     }
 }
 private fun abs(v: Float) = kotlin.math.abs(v)
