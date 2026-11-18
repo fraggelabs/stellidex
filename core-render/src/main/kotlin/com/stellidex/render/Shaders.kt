@@ -166,6 +166,8 @@ void main() {
 precision mediump float;
 uniform vec3 uZenith;
 uniform vec3 uHorizon;
+// Ett svagt sken längs horisonten i mycket mörka teman, så att trädlinjen syns mot himlen.
+uniform vec3 uHorizonGlow;
 // Vintergatan: en bild i himmelskoordinater (plate carrée, 0h i mitten, RA ökar åt vänster).
 uniform sampler2D uMilkyWay;
 uniform mat3 uLocalToEq;
@@ -181,6 +183,8 @@ void main() {
     // Det mesta av toningen sker de första 30° över horisonten.
     float t = pow(clamp(vUp, 0.0, 1.0), 0.55);
     vec3 color = mix(uHorizon, uZenith, t);
+    // Skenet är starkast vid horisonten och har nästan klingat av 15° upp.
+    color += uHorizonGlow * exp(-max(vUp, 0.0) / 0.09);
     if (uMilkyWayStrength > 0.0) {
         vec3 eq = normalize(uLocalToEq * vDir);
         float ra = atan(eq.y, eq.x);

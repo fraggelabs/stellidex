@@ -1,15 +1,10 @@
 package com.stellidex.app.ui
 
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
-import com.stellidex.data.ThemeMode
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
@@ -26,32 +21,27 @@ import androidx.compose.ui.unit.sp
  * Stellidex tema: Material 3 Expressive rakt av, med telefonens typsnitt och Materials former och
  * rörelser (MotionScheme.expressive) i hela appen.
  *
- * Färgerna är Stellidex egna, grafit och guld, i ett mörkt och ett ljust schema. Mörkt är standard
- * eftersom appen används ute på natten. Med [dynamicColor] används telefonens färger (Material You)
- * i stället. Nattläget tvingar alltid fram det mörka schemat, som sedan färgas rött (se NightMode.kt).
+ * Färgerna kommer från det valda temat ([ThemeState], Palettes.kt), alltid i ett mörkt schema, eftersom appen används ute på natten.
+ * Med [dynamicColor] används telefonens färger (Material You) i stället. Nattläget tvingar alltid
+ * fram grafit och guld, som sedan färgas rött (se NightMode.kt), så att den röda tonen blir
+ * densamma i alla teman.
  */
 @Composable
 fun StellidexTheme(
-    mode: ThemeMode = ThemeMode.DARK,
     dynamicColor: Boolean = false,
     night: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val dark = night || when (mode) {
-        ThemeMode.DARK -> true
-        ThemeMode.LIGHT -> false
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-    }
     val context = LocalContext.current
-    // Telefonens färger finns från Android 12; i nattläget gäller alltid Stellidex mörka schema,
-    // så att den röda tonen blir densamma oavsett bakgrundsbild.
+    // Telefonens färger finns från Android 12; i nattläget gäller alltid grafit och guld,
+    // så att den röda tonen blir densamma oavsett tema och bakgrundsbild.
     val scheme = when {
-        dynamicColor && !night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> GraphiteGold
-        else -> GraphiteGoldLight
+        night -> GraphiteGold
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            dynamicDarkColorScheme(context)
+        else -> ThemeState.current.scheme
     }
-    CompositionLocalProvider(LocalDarkTheme provides dark, LocalNightMode provides night) {
+    CompositionLocalProvider(LocalNightMode provides night) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
@@ -62,25 +52,20 @@ fun StellidexTheme(
     }
 }
 
-/** Om gränssnittet just nu är mörkt (MaterialTheme säger det inte själv), t.ex. för systemfältens ikoner. */
-val LocalDarkTheme = staticCompositionLocalOf { true }
-
 /**
- * Systemfältens ikoner på en sida med gränssnittets yta (inställningarna, fotoläget): mörka ikoner på
- * ljust tema, ljusa på mörkt. Himlen är alltid mörk och sköter sina egna; när sidan stängs återställs
- * det som gällde innan.
+ * Systemfältens ikoner på en sida med gränssnittets yta (inställningarna, fotoläget): ljusa, eftersom
+ * gränssnittet alltid är mörkt. Himlen sköter sina egna; när sidan stängs återställs det som gällde innan.
  */
 @Composable
 fun SurfaceSystemBars() {
     val view = androidx.compose.ui.platform.LocalView.current
-    val lightSurface = !LocalDarkTheme.current
-    androidx.compose.runtime.DisposableEffect(view, lightSurface) {
+    androidx.compose.runtime.DisposableEffect(view) {
         val window = (view.context as? android.app.Activity)?.window ?: return@DisposableEffect onDispose { }
         val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
         val status = bars.isAppearanceLightStatusBars
         val navigation = bars.isAppearanceLightNavigationBars
-        bars.isAppearanceLightStatusBars = lightSurface
-        bars.isAppearanceLightNavigationBars = lightSurface
+        bars.isAppearanceLightStatusBars = false
+        bars.isAppearanceLightNavigationBars = false
         onDispose {
             bars.isAppearanceLightStatusBars = status
             bars.isAppearanceLightNavigationBars = navigation
@@ -89,46 +74,7 @@ fun SurfaceSystemBars() {
 }
 
 /**
- * Grafit och guld, ljust: samma tonpaletter som det mörka schemat, med Materials ljusa tonroller
- * (accent i ton 40, text på accent i ton 100, behållare i ton 90 med text i ton 30, ytor i ton 98–90).
- */
-private val GraphiteGoldLight: ColorScheme = lightColorScheme(
-    primary = Color(0xFF775A21),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFDFA8),
-    onPrimaryContainer = Color(0xFF5B4416),
-    inversePrimary = Color(0xFFE6C27E),
-    secondary = Color(0xFF6B5C3F),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFF3E0BC),
-    onSecondaryContainer = Color(0xFF51452B),
-    tertiary = Color(0xFF785640),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFDCC6),
-    onTertiaryContainer = Color(0xFF5D402A),
-    background = Color(0xFFFCF9F8),
-    onBackground = Color(0xFF1C1B1B),
-    surface = Color(0xFFFCF9F8),
-    onSurface = Color(0xFF1C1B1B),
-    surfaceVariant = Color(0xFFE6E2DC),
-    onSurfaceVariant = Color(0xFF4A4741),
-    surfaceTint = Color(0xFF775A21),
-    inverseSurface = Color(0xFF313030),
-    inverseOnSurface = Color(0xFFF3F0EF),
-    outline = Color(0xFF7B7771),
-    outlineVariant = Color(0xFFCBC6BF),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFFFCF9F8),
-    surfaceDim = Color(0xFFDCD9D8),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF6F3F2),
-    surfaceContainer = Color(0xFFF0EDEC),
-    surfaceContainerHigh = Color(0xFFEAE7E6),
-    surfaceContainerHighest = Color(0xFFE5E2E1),
-)
-
-/**
- * Grafit och guld, mörkt: neutrala grå ytor och en guldbrun accent, med Materials mörka tonroller
+ * Grafit och guld: neutrala grå ytor och en guldbrun accent, med Materials mörka tonroller
  * (accent i ton 80, text på accent i ton 20, behållare i ton 30 med text i ton 90, ytor i ton 4–24).
  */
 internal val GraphiteGold: ColorScheme = darkColorScheme(

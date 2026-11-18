@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stellidex.app.R
 import com.stellidex.app.sky.SkyIconButton
-import com.stellidex.app.ui.SkyColors
 import com.stellidex.astro.AuroraChance
 import com.stellidex.astro.AuroraNight
 import com.stellidex.astro.SatellitePass
@@ -129,7 +128,8 @@ private fun AuroraAnswer(events: PhotoEvents, time: (Long) -> String) {
     }
     val color = when (chance) {
         AuroraChance.GOOD, AuroraChance.POSSIBLE -> MaterialTheme.colorScheme.primary
-        AuroraChance.SLIM -> SkyColors.Wanderer
+        // Liten chans: temats tredje färg, mellan accenten (goda chanser) och vanlig text.
+        AuroraChance.SLIM -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.onSurface
     }
     Text(stringResource(R.string.events_aurora_label), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -165,7 +165,8 @@ private fun KpChart(events: PhotoEvents, now: Long) {
     val to = periods.maxOf { it.endMillis }
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelMedium.copy(color = cs.onSurfaceVariant)
-    val lineStyle = MaterialTheme.typography.labelMedium.copy(color = SkyColors.Wanderer)
+    // Strecket för det Kp som behövs: temats tredje färg, skilt från accenten på staplarna som når dit.
+    val lineStyle = MaterialTheme.typography.labelMedium.copy(color = cs.tertiary)
     val lineLabel = stringResource(R.string.events_kp_line, EventsWorker.kpText(events.kpNeeded))
     // För TalkBack: det högsta Kp-värdet per dygn och det som behövs här.
     val perDay = periods.groupBy { Instant.ofEpochMilli(it.startMillis).atZone(zone).toLocalDate() }
@@ -174,18 +175,19 @@ private fun KpChart(events: PhotoEvents, now: Long) {
         }
     val description = stringResource(R.string.chart_kp_desc, perDay.joinToString(", "), EventsWorker.kpText(events.kpNeeded))
     // Höjden växer med dagarnas text, så att de ryms även med förstorad text.
+    val darkBand = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f)
     val labelsHeight = with(androidx.compose.ui.platform.LocalDensity.current) { labelStyle.lineHeight.toDp() }
     Canvas(Modifier.fillMaxWidth().height(114.dp + labelsHeight).semantics { contentDescription = description }) {
         val chartH = 100.dp.toPx()
         val top = 8.dp.toPx()
         fun x(t: Long) = ((t - from).toFloat() / (to - from)) * size.width
         fun y(value: Double) = top + chartH - (value / 9.0).toFloat().coerceIn(0f, 1f) * chartH
-        // Mörkret bakom.
+        // Mörkret bakom: ett svagt mörkare band, lättare i ljust tema så att det inte blir tungt på det ljusa kortet.
         events.auroraNights.forEach { night ->
             val dark = night.dark ?: return@forEach
             val l = x(dark.startMillis).coerceIn(0f, size.width)
             val r = x(dark.endMillis).coerceIn(0f, size.width)
-            if (r > l) drawRoundRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f), Offset(l, top), Size(r - l, chartH), CornerRadius(10.dp.toPx()))
+            if (r > l) drawRoundRect(darkBand, Offset(l, top), Size(r - l, chartH), CornerRadius(10.dp.toPx()))
         }
         // Staplarna.
         val slot = x(from + 3 * HOUR) - x(from)
@@ -199,7 +201,7 @@ private fun KpChart(events: PhotoEvents, now: Long) {
         }
         // Det som behövs här.
         val lineY = y(events.kpNeeded)
-        drawLine(SkyColors.Wanderer, Offset(0f, lineY), Offset(size.width, lineY), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
+        drawLine(cs.tertiary, Offset(0f, lineY), Offset(size.width, lineY), strokeWidth = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
         val label = measurer.measure(lineLabel, lineStyle)
         val labelY = if (lineY - label.size.height - 2.dp.toPx() >= 0f) lineY - label.size.height - 2.dp.toPx() else lineY + 2.dp.toPx()
         drawText(label, topLeft = Offset(size.width - label.size.width, labelY))
@@ -324,7 +326,7 @@ private fun ShowerSection(showers: List<ShowerPeak>) {
                 Text(
                     stringResource(if (peak.moonIllumination >= 0.5) R.string.events_meteor_moon else R.string.events_meteor_dark_moon, moon),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (peak.moonIllumination >= 0.5) SkyColors.Wanderer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (peak.moonIllumination >= 0.5) com.stellidex.app.ui.SkyColors.Wanderer else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

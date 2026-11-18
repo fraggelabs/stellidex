@@ -79,6 +79,8 @@ fun NightTimeline(
     val partly = stringResource(R.string.photo_seg_partly)
     val overcast = stringResource(R.string.photo_seg_overcast)
     val showClouds = clouds != null
+    // Molnen: ljusa på mörkt tema, mörkgrå på ljust, så att de syns mot kortet.
+    val cloud = CLOUD
 
     // När månen är uppe: sammanhängande perioder.
     val moonRuns = remember(samples) {
@@ -186,7 +188,8 @@ fun NightTimeline(
                 add(Triple(sunrise, to, light))
             }
             segments.forEach { (a, b, word) ->
-                labelIn(measurer, word, inStyle.copy(color = cs.onSurface), x(a), x(b), skyY, skyH)
+                // Himlens fält är alltid mörka (natten) eller grå (dagen): ljus text i båda temana.
+                labelIn(measurer, word, inStyle.copy(color = SKY_TEXT), x(a), x(b), skyY, skyH)
             }
         }
 
@@ -199,11 +202,12 @@ fun NightTimeline(
                 // Kanterna på hela pixlar: annars blir det ljusa eller mörka glipor mellan timmarna.
                 val a = kotlin.math.round(x(h.timeMillis - HOUR).coerceAtLeast(left))
                 val b = kotlin.math.round(x(h.timeMillis).coerceAtMost(left + width))
-                if (b > a) drawRect(CLOUD.copy(alpha = 0.08f + 0.8f * h.total / 8f), Offset(a, cloudY), Size(b - a, barH))
+                if (b > a) drawRect(cloud.copy(alpha = 0.08f + 0.8f * h.total / 8f), Offset(a, cloudY), Size(b - a, barH))
             }
             cloudRuns(hours).forEach { (a, b, kind) ->
                 val word = when (kind) { 0 -> clear; 1 -> partly; else -> overcast }
                 val color = if (kind == 2) cs.surface else cs.onSurface
+                // (mulet: ljus text på det täta fältet, som är ljust i mörkt tema och mörkt i ljust)
                 labelIn(measurer, word, inStyle.copy(color = color), x(a).coerceAtLeast(left), x(b).coerceAtMost(left + width), cloudY, barH)
             }
         }
@@ -302,6 +306,9 @@ private const val HOUR = 3_600_000L
 
 /** Molnens färg: ljust grå. */
 private val CLOUD = Color(0xFFE5E2E1)
+
+/** Text i himlens fält (alltid mörka eller grå). */
+private val SKY_TEXT = Color(0xFFE5E2E1)
 
 /** Total höjd: raderna plus klockslagen under dem. */
 

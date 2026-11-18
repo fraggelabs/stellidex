@@ -1,16 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tillfällig ikon: Karlavagnen. Ersätts med en riktig ikon före lansering. -->
+<!-- Appikonen (Klassisk): sökarring, månskära och en liten stjärnbild i pistasch, som standardtemats accent. Används också som enfärgad ikon (temaikoner). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Sökarringen: fyra bågar runt himlen man pekar på. -->
     <path
-        android:pathData="M30,44 L42,40 L52,45 L62,50 L64,64 L80,62 L78,48 L62,50"
-        android:strokeColor="#66FFFFFF"
-        android:strokeWidth="1.2"
+        android:pathData="M41,31.483 A26,26 0 0,1 67,31.483 M76.517,41 A26,26 0 0,1 76.517,67 M67,76.517 A26,26 0 0,1 41,76.517 M31.483,67 A26,26 0 0,1 31.483,41"
+        android:strokeColor="#FFB4C8A2"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round" />
+    <!-- Månskäran. -->
+    <path
+        android:fillColor="#FFB4C8A2"
+        android:pathData="M55.406,35.234 A12.5,12.5 0 1,0 65.248,49.996 A9.5,9.5 0 1,1 55.406,35.234 Z" />
+    <!-- En liten stjärnbild under månen. -->
+    <path
+        android:pathData="M42,69 Q48,66.4 54,65.5 Q60.5,64.4 67,61"
+        android:strokeColor="#FFB4C8A2"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M30,44m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0 M42,40m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0 M52,45m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0 M62,50m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0 M64,64m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0 M80,62m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0 M78,48m-2.8,0a2.8,2.8 0,1 1,5.6 0a2.8,2.8 0,1 1,-5.6 0" />
+        android:fillColor="#FFB4C8A2"
+        android:pathData="M42,69m-3.2,0a3.2,3.2 0,1 1,6.4,0a3.2,3.2 0,1 1,-6.4,0 M54,65.5m-2.9,0a2.9,2.9 0,1 1,5.8,0a2.9,2.9 0,1 1,-5.8,0 M67,61m-3.2,0a3.2,3.2 0,1 1,6.4,0a3.2,3.2 0,1 1,-6.4,0" />
 </vector>

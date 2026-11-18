@@ -575,7 +575,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .windowInsetsPadding(barsInsets)
-                    .padding(end = Spacing.l, top = Spacing.xs),
+                    .padding(end = Spacing.l, top = Spacing.s), // samma höjd som kompassraden till vänster
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
                     // Klockan är fylld när himlen visar en annan tid än nu.
@@ -685,18 +685,15 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                     backEnabled = !showAbout && !showAppearance && !showLocation && !showPremium,
                 )
             }
-            // Arken från inställningarna. Över en ljus inställningssida får statusfältet mörka ikoner.
-            val overLightPage = showSettings && !com.stellidex.app.ui.LocalDarkTheme.current
+            // Arken från inställningarna.
             AboutSheet(
                 visible = showAbout,
-                lightBehindStatusBar = overLightPage,
                 onClose = { showAbout = false },
                 premium = premium,
                 onTestPremium = viewModel::setTestPremium,
             )
             AppearanceSheet(
                 visible = showAppearance,
-                lightBehindStatusBar = overLightPage,
                 themeId = appearance.themeId,
                 iconId = appearance.iconId,
                 premium = premium,
@@ -704,9 +701,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 onIcon = viewModel::setIcon,
                 onPremium = { showPremium = true },
                 onClose = { showAppearance = false },
-                themeMode = appearance.themeMode,
                 dynamicColor = appearance.dynamicColor,
-                onThemeMode = viewModel::setThemeMode,
                 onDynamicColor = viewModel::setDynamicColor,
             )
             // Utan plats: ett kort över knapparna längst ner, tills man gett telefonens plats eller valt en ort.
@@ -724,7 +719,6 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
             }
             LocationSheet(
                 visible = showLocation,
-                lightBehindStatusBar = overLightPage,
                 location = location,
                 hasPermission = viewModel::hasLocationPermission,
                 useDevice = viewModel::useDeviceLocation,
@@ -734,7 +728,6 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
             )
             PremiumSheet(
                 visible = showPremium,
-                lightBehindStatusBar = overLightPage,
                 premium = premium,
                 onClose = { showPremium = false },
             )

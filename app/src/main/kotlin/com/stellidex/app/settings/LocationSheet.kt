@@ -61,10 +61,9 @@ fun LocationSheet(
     search: suspend (String) -> List<PlaceMatch>,
     onPlace: (Place) -> Unit,
     onClose: () -> Unit,
-    lightBehindStatusBar: Boolean = false,
 ) {
     // Rubriken och stängknappen står still: när fältet rullas fram ovanför tangentbordet följer de inte med upp.
-    StellidexSheet(visible, onDismissRequest = onClose, lightBehindStatusBar = lightBehindStatusBar, header = {
+    StellidexSheet(visible, onDismissRequest = onClose, header = {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.location_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             androidx.compose.material3.IconButton(onClick = onClose) {

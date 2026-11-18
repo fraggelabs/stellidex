@@ -1,12 +1,14 @@
 package com.stellidex.app.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.SegmentedButton
 import com.stellidex.app.ui.ListGroup
 import com.stellidex.app.ui.Spacing
 import com.stellidex.app.ui.StellidexSheet
 import com.stellidex.app.ui.SwitchRow
-import com.stellidex.data.ThemeMode
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -66,15 +68,12 @@ fun AppearanceSheet(
     onIcon: (String) -> Unit,
     onPremium: () -> Unit,
     onClose: () -> Unit,
-    themeMode: ThemeMode = ThemeMode.DARK,
     dynamicColor: Boolean = false,
-    onThemeMode: (ThemeMode) -> Unit = {},
     onDynamicColor: (Boolean) -> Unit = {},
-    lightBehindStatusBar: Boolean = false,
 ) {
     // Ett tema som provas släpps hur arket än stängs: krysset, nedåtdrag, scrimmen eller bakåt.
     val close = { ThemeState.preview = null; onClose() }
-    StellidexSheet(visible, onDismissRequest = close, lightBehindStatusBar = lightBehindStatusBar) {
+    StellidexSheet(visible, onDismissRequest = close) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.appearance_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             androidx.compose.material3.IconButton(onClick = close) {
@@ -87,23 +86,7 @@ fun AppearanceSheet(
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp),
         )
 
-        // Gränssnittets tema: mörkt (standard), ljust eller som telefonen, och telefonens färger.
-        Title(stringResource(R.string.appearance_mode))
-        val modes = listOf(
-            ThemeMode.DARK to stringResource(R.string.appearance_mode_dark),
-            ThemeMode.LIGHT to stringResource(R.string.appearance_mode_light),
-            ThemeMode.SYSTEM to stringResource(R.string.appearance_mode_system),
-        )
-        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = Spacing.l).fillMaxWidth()) {
-            modes.forEachIndexed { i, (mode, label) ->
-                SegmentedButton(
-                    selected = themeMode == mode,
-                    onClick = { onThemeMode(mode) },
-                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = i, count = modes.size),
-                    label = { Text(label, maxLines = 1) },
-                )
-            }
-        }
+        // Telefonens färger i stället för temats.
         ListGroup(count = 1, modifier = Modifier.padding(start = Spacing.l, end = Spacing.l, top = Spacing.m)) { shapes ->
             SwitchRow(
                 R.drawable.ic_palette,
@@ -178,31 +161,59 @@ private fun <T> Grid(items: List<T>, columns: Int, cell: @Composable (T) -> Unit
     }
 }
 
-/** Ett tema som en liten bit himmel: temats natt, en stjärnbild och en planet. */
+/**
+ * Ett tema som en miniatyr av appen: temats himmel med en stjärnbild och en planet, och ovanpå
+ * himlens knappar i temats färger (kompassen i accentfärgen, de runda knapparna i den tonade färgen,
+ * verktygsraden i ytans färg med temats tre färger). Så syns det att temat färgar mer än himlen.
+ */
 @Composable
 private fun ThemeCard(theme: SkyTheme, selected: Boolean, locked: Boolean, onClick: () -> Unit) {
+    val ui = theme.scheme
     androidx.compose.material3.OutlinedCard(
         onClick = onClick,
         // Ett val bland flera: TalkBack säger vilket tema som är valt.
         modifier = Modifier.fillMaxWidth().semantics { this.selected = selected; role = Role.RadioButton },
-        border = androidx.compose.foundation.BorderStroke(if (selected) 3.dp else 1.dp, if (selected) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant),
+        border = androidx.compose.foundation.BorderStroke(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.5f)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1.25f)) {
             Canvas(Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
                 drawRect(Brush.verticalGradient(listOf(theme.zenith, theme.horizon)))
-                // Karlavagnen i temats linjefärg, stjärnorna i stjärnfärgen.
-                val pts = listOf(0.14f to 0.34f, 0.30f to 0.28f, 0.44f to 0.36f, 0.58f to 0.42f, 0.62f to 0.66f, 0.84f to 0.62f, 0.80f to 0.40f)
-                val p = pts.map { Offset(it.first * size.width, it.second * size.height) }
+                // Karlavagnen i temats linjefärg, stjärnorna i stjärnfärgen, mitt på himlen.
+                val pts = listOf(0.14f to 0.42f, 0.29f to 0.37f, 0.42f to 0.44f, 0.56f to 0.49f, 0.60f to 0.68f, 0.82f to 0.65f, 0.78f to 0.47f)
+                val p = pts.map { Offset(it.first * w, it.second * h) }
                 val line = theme.constellation.copy(alpha = 0.6f)
                 for (i in 0 until 6) drawLine(line, p[i], p[i + 1], strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
                 drawLine(line, p[6], p[3], strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
-                p.forEach { drawCircle(theme.star, 2.2.dp.toPx(), it) }
-                // En planet, och i den färgkodade himlen en galax och en nebulosa.
-                drawCircle(theme.wanderer, 4.dp.toPx(), Offset(size.width * 0.24f, size.height * 0.70f))
+                p.forEach { drawCircle(theme.star, 2.dp.toPx(), it) }
+                // En planet, och i de färgkodade temana en galax, en nebulosa och en stjärnhop.
+                drawCircle(theme.wanderer, 3.5.dp.toPx(), Offset(w * 0.24f, h * 0.66f))
                 if (theme.colorCoded) {
-                    drawCircle(theme.galaxy, 3.dp.toPx(), Offset(size.width * 0.42f, size.height * 0.80f))
-                    drawCircle(theme.nebula, 3.dp.toPx(), Offset(size.width * 0.70f, size.height * 0.20f))
-                    drawCircle(theme.cluster, 3.dp.toPx(), Offset(size.width * 0.90f, size.height * 0.84f))
+                    drawCircle(theme.galaxy, 2.8.dp.toPx(), Offset(w * 0.40f, h * 0.60f))
+                    drawCircle(theme.nebula, 2.8.dp.toPx(), Offset(w * 0.70f, h * 0.34f))
+                    drawCircle(theme.cluster, 2.8.dp.toPx(), Offset(w * 0.90f, h * 0.56f))
+                }
+                // Himlens knappar i temats gränssnittsfärger.
+                val m = w * 0.06f
+                val bh = w * 0.11f
+                // Kompassen: en kapsel i accentfärgen, med en prick i färgen på accenten.
+                drawRoundRect(ui.primary, Offset(m, m), Size(w * 0.30f, bh), CornerRadius(bh / 2))
+                drawCircle(ui.onPrimary, bh * 0.22f, Offset(m + bh / 2, m + bh / 2))
+                // Tiden och sökningen: runda, tonade knappar.
+                val r = bh / 2
+                for (cx in listOf(w - m - r, w - m - 3.3f * r)) {
+                    drawCircle(ui.secondaryContainer, r, Offset(cx, m + r))
+                    drawCircle(ui.onSecondaryContainer, r * 0.32f, Offset(cx, m + r))
+                }
+                // Verktygsraden längst ner, i ytans färg, med temats tre färger (accent, sekundär och
+                // tertiär) där appen har sina tre knappar.
+                val tw = w * 0.42f
+                val th = w * 0.13f
+                val top = h - m - th
+                drawRoundRect(ui.surfaceContainer, Offset((w - tw) / 2, top), Size(tw, th), CornerRadius(th / 2))
+                listOf(ui.primary, ui.secondary, ui.tertiary).forEachIndexed { i, color ->
+                    drawCircle(color, th * 0.2f, Offset(w / 2 + (i - 1) * tw * 0.27f, top + th / 2))
                 }
             }
             if (locked) {
@@ -210,23 +221,25 @@ private fun ThemeCard(theme: SkyTheme, selected: Boolean, locked: Boolean, onCli
                     painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.appearance_locked),
                     // På temats egen himmel: i temats stjärnfärg.
                     tint = theme.star,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(18.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s).size(18.dp),
                 )
             }
         }
+        // Namnet på temats egen yta, med temats text- och accentfärg.
         Box(
             Modifier
                 .fillMaxWidth()
+                .background(ui.surfaceContainer)
                 .heightIn(min = 40.dp)
                 .padding(horizontal = Spacing.m, vertical = Spacing.s),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Text(stringResource(theme.nameRes), style = androidx.compose.material3.MaterialTheme.typography.labelLarge, color = if (selected) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1)
+            Text(stringResource(theme.nameRes), style = MaterialTheme.typography.labelLarge, color = if (selected) ui.primary else ui.onSurface, maxLines = 1)
         }
     }
 }
 
-/** En appikon: samma rundade form som på hemskärmen, med Karlavagnen. */
+/** En appikon: samma rundade form som på hemskärmen, med ikonens eget motiv. */
 @Composable
 private fun IconTile(icon: AppIcon, selected: Boolean, locked: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
@@ -246,14 +259,14 @@ private fun IconTile(icon: AppIcon, selected: Boolean, locked: Boolean, onClick:
                 .clip(shape)
                 .border(if (selected) 3.dp else 0.dp, if (selected) androidx.compose.material3.MaterialTheme.colorScheme.primary else Color.Transparent, shape),
         ) {
-            Canvas(Modifier.matchParentSize()) {
-                drawRect(Brush.verticalGradient(listOf(icon.top, icon.bottom)))
-                val pts = listOf(30f to 44f, 42f to 40f, 52f to 45f, 62f to 50f, 64f to 64f, 80f to 62f, 78f to 48f)
-                val p = pts.map { Offset((it.first - 18f) / 72f * size.width, (it.second - 18f) / 72f * size.height) }
-                for (i in 0 until 6) drawLine(icon.stars.copy(alpha = 0.45f), p[i], p[i + 1], strokeWidth = 1.dp.toPx())
-                drawLine(icon.stars.copy(alpha = 0.45f), p[6], p[3], strokeWidth = 1.dp.toPx())
-                p.forEach { drawCircle(icon.stars, 2.dp.toPx(), it) }
-            }
+            Canvas(Modifier.matchParentSize()) { drawRect(Brush.verticalGradient(listOf(icon.top, icon.bottom))) }
+            // Ikonens eget förgrundslager. Hemskärmen visar den mittersta delen (72 av 108), därav
+            // förstoringen.
+            androidx.compose.foundation.Image(
+                painterResource(icon.foreground),
+                contentDescription = null,
+                modifier = Modifier.matchParentSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f },
+            )
             if (locked) {
                 Icon(
                     painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.appearance_locked),
@@ -311,8 +324,8 @@ internal fun PremiumButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
  * knapparna avstängda och en rad säger varför.
  */
 @Composable
-fun PremiumSheet(visible: Boolean, premium: Boolean, onClose: () -> Unit, lightBehindStatusBar: Boolean = false) {
-    StellidexSheet(visible, onDismissRequest = onClose, lightBehindStatusBar = lightBehindStatusBar) {
+fun PremiumSheet(visible: Boolean, premium: Boolean, onClose: () -> Unit) {
+    StellidexSheet(visible, onDismissRequest = onClose) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.premium_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             androidx.compose.material3.IconButton(onClick = onClose) {

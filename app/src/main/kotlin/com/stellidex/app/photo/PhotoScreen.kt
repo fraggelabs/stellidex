@@ -56,7 +56,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stellidex.app.R
-import com.stellidex.app.ui.SkyColors
 import com.stellidex.app.ui.nightRenderEffect
 import com.stellidex.astro.MilkyWayPart
 import com.stellidex.astro.NightPlan
@@ -455,10 +454,13 @@ private fun TwilightRows(plan: NightPlan, time: (Long) -> String) {
 @Composable
 internal fun MoonPhase(phaseDeg: Double, illumination: Double, diameter: androidx.compose.ui.unit.Dp = 28.dp) {
     val cs = MaterialTheme.colorScheme
+    // Den mörka delen syns mot kortet i båda temana; den belysta har månens guld, som på himlen.
+    val unlit = cs.surfaceContainerHighest
+    val litColor = com.stellidex.app.ui.SkyColors.Wanderer
     Canvas(Modifier.size(diameter)) {
         val r = size.minDimension / 2f
         val c = Offset(size.width / 2f, size.height / 2f)
-        drawCircle(cs.surfaceContainerHighest, r, c)
+        drawCircle(unlit, r, c)
         val waxing = phaseDeg < 180.0
         // Den belysta halvan (höger när månen växer, vänster när den avtar)...
         val half = Path().apply {
@@ -471,7 +473,7 @@ internal fun MoonPhase(phaseDeg: Double, illumination: Double, diameter: android
         val lit = Path().apply {
             op(half, ellipse, if (illumination > 0.5) PathOperation.Union else PathOperation.Difference)
         }
-        drawPath(lit, SkyColors.Wanderer)
+        drawPath(lit, litColor)
     }
 }
 

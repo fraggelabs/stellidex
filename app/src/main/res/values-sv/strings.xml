@@ -309,10 +309,10 @@
     <!-- Utseende och Premium -->
     <string name="settings_appearance">Utseende</string>
     <string name="appearance_title">Utseende</string>
-    <string name="appearance_intro">Appens tema och himlens färger. Nattläget är alltid rött.</string>
-    <string name="appearance_themes">Himlens färger</string>
+    <string name="appearance_intro">Ett tema som färgar både appen och himlen. Nattläget är alltid rött.</string>
+    <string name="appearance_themes">Teman</string>
     <string name="appearance_icons">Appikon</string>
-    <string name="appearance_icons_hint">Ikonen på hemskärmen. Det kan ta en stund innan den byts.</string>
+    <string name="appearance_icons_hint">Ikonen på hemskärmen. Den byts när du lämnar appen.</string>
     <string name="appearance_trying">Du provar %1$s</string>
     <string name="appearance_trying_hint">Temat försvinner när du stänger. Med Premium får du behålla det.</string>
     <string name="appearance_premium_title">Fler teman med Premium</string>
@@ -321,14 +321,20 @@
     <string name="appearance_legend">Stjärnor vita, planeter guld, månen silver, galaxer rosa, nebulosor orange, stjärnhopar blå och satelliter cyan.</string>
     <string name="theme_dusk">Skymning</string>
     <string name="theme_coded">Färgkodad himmel</string>
-    <string name="theme_deepsea">Djuphav</string>
     <string name="theme_sunset">Solnedgång</string>
     <string name="theme_graphite">Grafit</string>
     <string name="theme_aurora">Norrsken</string>
     <string name="theme_polar">Polarnatt</string>
-    <string name="theme_observatory">Observatorium</string>
-    <string name="theme_rose">Rosé</string>
     <string name="theme_forest">Skog</string>
+    <string name="theme_nebula">Nebulosa</string>
+    <string name="theme_lagoon">Lagun</string>
+    <string name="theme_kaleido">Kalejdoskop</string>
+    <string name="theme_sorbet">Sorbet</string>
+    <string name="theme_reef">Korallrev</string>
+    <string name="theme_tivoli">Tivoli</string>
+    <string name="theme_neon">Neon</string>
+    <string name="theme_blackhole">Svart hål</string>
+    <string name="theme_cosmos">Kosmos</string>
     <string name="icon_dusk">Klassisk</string>
     <string name="icon_violet">Skymning</string>
     <string name="icon_deepsea">Djuphav</string>
@@ -340,8 +346,8 @@
     <string name="premium_intro">Ett köp, en gång. Allt nedan låses upp för alltid, på alla dina enheter med samma Google-konto.</string>
     <string name="premium_photo">Fotoläget</string>
     <string name="premium_photo_body">Nattens bästa tid, mål, månen, kamerainställningar, norrsken, ISS-passager och meteorsvärmar, med notiser.</string>
-    <string name="premium_themes">Nio färgteman</string>
-    <string name="premium_themes_body">Bland annat en färgkodad himmel där varje sorts objekt har sin egen färg.</string>
+    <string name="premium_themes">Färgteman för appen och himlen</string>
+    <string name="premium_themes_body">Lugna, färgglada och färgkodade, där varje sorts objekt på himlen har sin egen färg.</string>
     <string name="premium_icons">Sex appikoner</string>
     <string name="premium_icons_body">Välj hur Stellidex ser ut på hemskärmen.</string>
     <string name="premium_buy">Köp Premium</string>
@@ -372,12 +378,8 @@
     <string name="location_change_place">Byt ort</string>
     <string name="location_change">Byt</string>
     <string name="settings_night_mode_summary">Rött ljus som skyddar mörkerseendet</string>
-    <string name="appearance_mode">Tema</string>
-    <string name="appearance_mode_dark">Mörkt</string>
-    <string name="appearance_mode_light">Ljust</string>
-    <string name="appearance_mode_system">System</string>
     <string name="appearance_dynamic">Använd telefonens färger</string>
-    <string name="appearance_dynamic_summary">Färger från bakgrundsbilden i stället för grafit och guld</string>
+    <string name="appearance_dynamic_summary">Färger från bakgrundsbilden i stället för temats</string>
     <!-- TalkBack: diagrammen i ord -->
     <string name="chart_altitude_desc">Höjd genom natten: %1$d° i början, högst %2$d°, %3$d° i slutet</string>
     <string name="chart_kp_desc">Kp-prognos, högst per dygn: %1$s. Här behövs Kp %2$s.</string>

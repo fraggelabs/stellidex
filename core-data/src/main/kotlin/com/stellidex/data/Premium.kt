@@ -47,17 +47,13 @@ class Premium(private val context: Context, private val scope: CoroutineScope) {
     }
 }
 
-/** Ljust eller mörkt gränssnitt. Mörkt är standard: appen används ute i mörker. */
-enum class ThemeMode { DARK, LIGHT, SYSTEM }
-
 /**
- * Utseendet: himmelstemat och appikonen (id:n; okända id:n blir standard), gränssnittets ljusa eller
- * mörka läge och om telefonens färger (Material You) används i stället för Stellidex egna.
+ * Utseendet: himmelstemat och appikonen (id:n; okända id:n blir standard) och om telefonens färger
+ * (Material You) används i stället för Stellidex egna. Gränssnittet är alltid mörkt.
  */
 data class Appearance(
     val themeId: String = "dusk",
     val iconId: String = "dusk",
-    val themeMode: ThemeMode = ThemeMode.DARK,
     val dynamicColor: Boolean = false,
 )
 
@@ -74,7 +70,6 @@ class AppearanceSettings(private val context: Context, private val scope: Corout
             _appearance.value = Appearance(
                 themeId = saved[THEME] ?: "dusk",
                 iconId = saved[ICON] ?: "dusk",
-                themeMode = saved[MODE]?.let { m -> ThemeMode.entries.firstOrNull { it.name == m } } ?: ThemeMode.DARK,
                 dynamicColor = saved[DYNAMIC] ?: false,
             )
             loaded.value = true
@@ -84,11 +79,12 @@ class AppearanceSettings(private val context: Context, private val scope: Corout
     /** Väntar tills valet är läst från fil (så att appen inte blinkar i standardtemat vid start). */
     suspend fun ready() { loaded.first { it } }
 
+    /** Om valet är läst från fil. */
+    val isLoaded: Boolean get() = loaded.value
+
     fun setTheme(id: String) = update { it.copy(themeId = id) }
 
     fun setIcon(id: String) = update { it.copy(iconId = id) }
-
-    fun setThemeMode(mode: ThemeMode) = update { it.copy(themeMode = mode) }
 
     fun setDynamicColor(on: Boolean) = update { it.copy(dynamicColor = on) }
 
@@ -99,7 +95,8 @@ class AppearanceSettings(private val context: Context, private val scope: Corout
             context.settingsStore.edit {
                 it[THEME] = next.themeId
                 it[ICON] = next.iconId
-                it[MODE] = next.themeMode.name
+                // Det gamla valet av ljust eller mörkt läge finns inte längre.
+                it.remove(OLD_MODE)
                 it[DYNAMIC] = next.dynamicColor
             }
         }
@@ -108,7 +105,7 @@ class AppearanceSettings(private val context: Context, private val scope: Corout
     private companion object {
         val THEME = stringPreferencesKey("theme")
         val ICON = stringPreferencesKey("app_icon")
-        val MODE = stringPreferencesKey("theme_mode")
+        val OLD_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC = booleanPreferencesKey("dynamic_color")
     }
 }

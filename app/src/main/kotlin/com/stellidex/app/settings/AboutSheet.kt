@@ -52,9 +52,8 @@ fun AboutSheet(
     onClose: () -> Unit,
     premium: Boolean = false,
     onTestPremium: (Boolean) -> Unit = {},
-    lightBehindStatusBar: Boolean = false,
 ) {
-    StellidexSheet(visible, onDismissRequest = onClose, lightBehindStatusBar = lightBehindStatusBar) {
+    StellidexSheet(visible, onDismissRequest = onClose) {
         AboutContent(onClose, premium, onTestPremium)
     }
 }

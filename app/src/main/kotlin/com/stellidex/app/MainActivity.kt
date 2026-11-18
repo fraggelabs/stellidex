@@ -48,6 +48,21 @@ class MainActivity : ComponentActivity() {
         else -> null
     }
 
+    /**
+     * Appikonen byts här, när appen inte längre syns. Varje ikon är ett alias för den här skärmen, och
+     * när aliaset som appen startades från stängs av stänger Android hela appen. Bytet medan man
+     * väljer i Utseende fick därför appen att starta om. Här märks det inte, och ikonen följer
+     * alltid det sparade valet.
+     */
+    override fun onStop() {
+        super.onStop()
+        val app = application as StellidexApp
+        // Bara när valet är läst från fil: annars kunde standardikonen ta över.
+        if (!isChangingConfigurations && app.appearance.isLoaded) {
+            com.stellidex.app.ui.AppIcons.apply(this, app.appearance.appearance.value.iconId)
+        }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         tabFrom(intent)?.let { openTab.value = it }
@@ -75,7 +90,7 @@ class MainActivity : ComponentActivity() {
             val theme = com.stellidex.app.ui.ThemeState.resolve(appearance.themeId, premium)
             androidx.compose.runtime.SideEffect { com.stellidex.app.ui.ThemeState.current = theme }
             val nightMode by app.layers.nightMode.collectAsState()
-            StellidexTheme(mode = appearance.themeMode, dynamicColor = appearance.dynamicColor, night = nightMode) {
+            StellidexTheme(dynamicColor = appearance.dynamicColor, night = nightMode) {
                 // Appens språk följer systemet (eller valet i inställningarna).
                 val language = LocalConfiguration.current.locales[0].language
                 val skyViewModel: SkyViewModel = viewModel(

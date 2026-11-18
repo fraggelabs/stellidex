@@ -378,6 +378,9 @@ class SkyRenderer(
             uniform(domeProgram, "uHorizon"),
             lerp(palette.horizon[0], 0.09f, night), lerp(palette.horizon[1], 0f, night), lerp(palette.horizon[2], 0f, night),
         )
+        // Inget sken i nattläget: där är horisonten redan ljusare röd än träden.
+        val glow = palette.horizonGlow
+        GLES30.glUniform3f(uniform(domeProgram, "uHorizonGlow"), glow[0] * (1f - night), glow[1] * (1f - night), glow[2] * (1f - night))
         // Vintergatan i samma ritning: kupolens lokala riktning vrids tillbaka till himmelskoordinater.
         val scene = scene
         val strength = if (showMilkyWay && milkyWayTexture != 0 && scene != null) MILKY_WAY_STRENGTH else 0f

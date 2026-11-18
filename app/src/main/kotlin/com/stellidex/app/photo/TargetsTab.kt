@@ -36,7 +36,6 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.stellidex.app.R
-import com.stellidex.app.ui.SkyColors
 import com.stellidex.astro.CameraBody
 import com.stellidex.astro.DeepSkyType
 import com.stellidex.astro.Exposure
@@ -168,7 +167,7 @@ private fun TargetRow(
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (target.moonInTheWay) {
-                        Text(stringResource(R.string.photo_target_moon), style = MaterialTheme.typography.labelLarge, color = SkyColors.Wanderer)
+                        Text(stringResource(R.string.photo_target_moon), style = MaterialTheme.typography.labelLarge, color = com.stellidex.app.ui.SkyColors.Wanderer)
                     }
                 }
                 AltitudeCurve(target.altitudes, Modifier.width(64.dp).height(36.dp))

@@ -312,10 +312,10 @@
     <!-- Appearance and Premium -->
     <string name="settings_appearance">Appearance</string>
     <string name="appearance_title">Appearance</string>
-    <string name="appearance_intro">The app\'s theme and the colours of the sky. Night mode is always red.</string>
-    <string name="appearance_themes">Sky colours</string>
+    <string name="appearance_intro">A theme that colours both the app and the sky. Night mode is always red.</string>
+    <string name="appearance_themes">Themes</string>
     <string name="appearance_icons">App icon</string>
-    <string name="appearance_icons_hint">The icon on your home screen. It can take a moment to change.</string>
+    <string name="appearance_icons_hint">The icon on your home screen. It changes when you leave the app.</string>
     <string name="appearance_trying">You\'re trying %1$s</string>
     <string name="appearance_trying_hint">The theme goes away when you close. With Premium you can keep it.</string>
     <string name="appearance_premium_title">More themes with Premium</string>
@@ -324,14 +324,20 @@
     <string name="appearance_legend">Stars white, planets gold, the moon silver, galaxies pink, nebulae orange, star clusters blue and satellites cyan.</string>
     <string name="theme_dusk">Dusk</string>
     <string name="theme_coded">Colour-coded sky</string>
-    <string name="theme_deepsea">Deep sea</string>
     <string name="theme_sunset">Sunset</string>
     <string name="theme_graphite">Graphite</string>
     <string name="theme_aurora">Aurora</string>
     <string name="theme_polar">Polar night</string>
-    <string name="theme_observatory">Observatory</string>
-    <string name="theme_rose">Rosé</string>
     <string name="theme_forest">Forest</string>
+    <string name="theme_nebula">Nebula</string>
+    <string name="theme_lagoon">Lagoon</string>
+    <string name="theme_kaleido">Kaleidoscope</string>
+    <string name="theme_sorbet">Sorbet</string>
+    <string name="theme_reef">Coral reef</string>
+    <string name="theme_tivoli">Funfair</string>
+    <string name="theme_neon">Neon</string>
+    <string name="theme_blackhole">Black hole</string>
+    <string name="theme_cosmos">Cosmos</string>
     <string name="icon_dusk">Classic</string>
     <string name="icon_violet">Dusk</string>
     <string name="icon_deepsea">Deep sea</string>
@@ -343,8 +349,8 @@
     <string name="premium_intro">One purchase, once. Everything below unlocks for good, on all your devices with the same Google account.</string>
     <string name="premium_photo">Photo mode</string>
     <string name="premium_photo_body">The night\'s best time, targets, the moon, camera settings, aurora, ISS passes and meteor showers, with notifications.</string>
-    <string name="premium_themes">Nine colour themes</string>
-    <string name="premium_themes_body">Including a colour-coded sky where each kind of object has its own colour.</string>
+    <string name="premium_themes">Colour themes for the app and the sky</string>
+    <string name="premium_themes_body">Calm, colourful and colour-coded, where each kind of object on the sky has its own colour.</string>
     <string name="premium_icons">Six app icons</string>
     <string name="premium_icons_body">Choose how Stellidex looks on your home screen.</string>
     <string name="premium_buy">Buy Premium</string>
@@ -375,12 +381,8 @@
     <string name="location_change_place">Change place</string>
     <string name="location_change">Change</string>
     <string name="settings_night_mode_summary">Red light that protects your night vision</string>
-    <string name="appearance_mode">Theme</string>
-    <string name="appearance_mode_dark">Dark</string>
-    <string name="appearance_mode_light">Light</string>
-    <string name="appearance_mode_system">System</string>
     <string name="appearance_dynamic">Use the phone\'s colours</string>
-    <string name="appearance_dynamic_summary">Colours from your wallpaper instead of graphite and gold</string>
+    <string name="appearance_dynamic_summary">Colours from your wallpaper instead of the theme</string>
     <!-- TalkBack: diagrammen i ord -->
     <string name="chart_altitude_desc">Altitude through the night: %1$d° at the start, highest %2$d°, %3$d° at the end</string>
     <string name="chart_kp_desc">Kp forecast, highest per day: %1$s. Kp %2$s is needed here.</string>

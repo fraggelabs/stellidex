@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.stellidex.app.R
-import com.stellidex.app.ui.SkyColors
 import com.stellidex.app.ui.Spacing
 import com.stellidex.app.ui.StellidexDropdownMenu
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +85,7 @@ fun CameraTab(choice: CameraChoice, onChange: ((CameraChoice) -> CameraChoice) -
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
                     Text(stringResource(R.string.photo_camera_moon_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     if (!body.phone) {
-                        Text(stringResource(R.string.photo_camera_moon, shutterText(moon.shutterSeconds)), style = MaterialTheme.typography.headlineMedium, color = SkyColors.Wanderer)
+                        Text(stringResource(R.string.photo_camera_moon, shutterText(moon.shutterSeconds)), style = MaterialTheme.typography.headlineMedium, color = com.stellidex.app.ui.SkyColors.Wanderer)
                         Body(stringResource(R.string.photo_camera_moon_why))
                     } else {
                         Body(stringResource(R.string.photo_camera_moon_phone))

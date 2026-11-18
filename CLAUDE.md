@@ -11,7 +11,7 @@ Stellidex följer Googles Material Design 3 och Material 3 Expressive (https://m
   - former från `shapes`
   - avstånd från `ui/Spacing.kt`, i ett rutnät på 4 dp
 - **Färgroller i par:** primary/onPrimary och container/onContainer. Behållarfärger är aldrig text. surface är bakgrund och surfaceContainer… är ytor. outlineVariant används för avdelare.
-- **Scheman:** ljust och mörkt grafit och guld, med mörkt som standard. Dynamisk färg finns som val (Android 12+). Nattläget tvingar fram mörkt.
+- **Scheman:** bara mörka. Varje tema har ett mörkt schema (Skymning grafit och guld), eftersom appen används ute i mörker; inget ljust läge. Dynamisk färg finns som val (Android 12+), också den mörk. Nattläget tvingar fram grafit och guld.
 - **Rörelse:** `MaterialExpressiveTheme` med `MotionScheme.expressive()` gäller hela appen. Egna animationer använder `MaterialTheme.motionScheme`: spatial fast, default eller slow för läge, storlek och form, och effects för färg och opacitet.
 - **Tillgänglighet:**
   - tryckytor minst 48 × 48 dp

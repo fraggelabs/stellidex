@@ -53,8 +53,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 fun StellidexSheet(
     visible: Boolean,
     onDismissRequest: () -> Unit,
-    /** Det som syns bakom statusfältet är ljust (en ljus sida, inte himlen): då mörka ikoner. */
-    lightBehindStatusBar: Boolean = false,
     /** Står still överst medan resten rullar (rubrik och stängknapp), eller null. */
     header: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -72,14 +70,13 @@ fun StellidexSheet(
         }
     }
     if (!shown) return
-    SheetWindow(sheetState, onDismissRequest, lightBehindStatusBar, header, content)
+    SheetWindow(sheetState, onDismissRequest, header, content)
 }
 
 @Composable
 private fun SheetWindow(
     sheetState: SheetState,
     onDismissRequest: () -> Unit,
-    lightBehindStatusBar: Boolean,
     header: (@Composable ColumnScope.() -> Unit)?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -97,14 +94,14 @@ private fun SheetWindow(
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
-            containerColor = windowScheme.sheetContainer(LocalDarkTheme.current),
+            containerColor = windowScheme.sheetContainer(),
             contentColor = windowScheme.onSurface,
             scrimColor = BottomSheetDefaults.ScrimColor,
             dragHandle = { BottomSheetDefaults.DragHandle() },
-            // Systemfältens ikoner i arkets fönster: ljusa mot himlen, mörka mot en ljus sida; navigeringsfältet ligger på arket.
+            // Systemfältens ikoner i arkets fönster: ljusa, mot himlen och det mörka arket.
             properties = androidx.compose.material3.ModalBottomSheetProperties(
-                isAppearanceLightStatusBars = lightBehindStatusBar && !night,
-                isAppearanceLightNavigationBars = !LocalDarkTheme.current,
+                isAppearanceLightStatusBars = false,
+                isAppearanceLightNavigationBars = false,
             ),
         ) {
             // Arket har ett eget fönster: i nattläget ska statusfältet vara dolt även där, som över
@@ -142,22 +139,22 @@ private fun SheetWindow(
 val LocalInSheet = staticCompositionLocalOf { false }
 
 /**
- * Arkets yta. I mörkt tema ett steg ljusare än Materials standard (surfaceContainerLow), samma som
- * dialogrutornas: annars får en sida med rader i surfaceContainerHigh under scrimmen exakt arkets
- * färg, och arkets överkant försvinner. I ljust tema standarden, som redan syns tydligt.
+ * Arkets yta: ett steg ljusare än Materials standard (surfaceContainerLow), samma som dialogrutornas:
+ * annars får en sida med rader i surfaceContainerHigh under scrimmen exakt arkets färg, och arkets
+ * överkant försvinner.
  */
-fun ColorScheme.sheetContainer(dark: Boolean): Color = if (dark) surfaceContainerHigh else surfaceContainerLow
+fun ColorScheme.sheetContainer(): Color = surfaceContainerHigh
 
 /** Ytan som innehållet just nu ligger på: arkets yta i ett ark, annars sidans. */
 @Composable
 fun currentBackground(): Color =
-    if (LocalInSheet.current) MaterialTheme.colorScheme.sheetContainer(LocalDarkTheme.current) else MaterialTheme.colorScheme.surface
+    if (LocalInSheet.current) MaterialTheme.colorScheme.sheetContainer() else MaterialTheme.colorScheme.surface
 
 /** Rader, fält och kort: ett steg över ytan de ligger på (på en sida surfaceContainerHigh). */
 @Composable
 fun raisedContainer(): Color {
     val scheme = MaterialTheme.colorScheme
-    return if (LocalInSheet.current && LocalDarkTheme.current) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
+    return if (LocalInSheet.current) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
 }
 
 /** Materials sökfältsfärger, med behållaren ett steg över ytan fältet ligger på. */
