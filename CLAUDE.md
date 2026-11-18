@@ -28,8 +28,18 @@ Stellidex följer Googles Material Design 3 och Material 3 Expressive (https://m
 - **Projektet:**
   - svenska kommentarer
   - ingen sidscrollning någonstans
-  - inga git-commits utan att användaren säger "Committa"
   - svar till användaren på svenska
+
+## Arbetsflöde (git)
+
+Koden ligger i det privata repot `fragge1337/stellidex`. `main` ska alltid gå att bygga och vara provad.
+
+1. Varje ändring görs på en egen gren från `main`, med ett kort svenskt namn (till exempel `tonad-mark`). Aldrig direkt på `main`.
+2. Provas i emulatorn och installeras sedan på användarens telefon och platta, så att användaren kan prova innan något slås ihop.
+3. Inga commits utan att användaren säger "Committa". Då committar jag på grenen, pushar den och öppnar en pull request mot `main`.
+4. GitHub Actions (`.github/workflows/test.yml`) kör enhetstesterna och bygget på varje PR. De ska vara gröna.
+5. PR:en slås ihop först när användaren godkänner den. Därefter tas grenen bort.
+6. Aldrig push direkt till `main`, aldrig force-push till `main`.
 
 ## Undantag (motiverade avvikelser)
 
