@@ -5,12 +5,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
+import android.location.LocationManager
+import android.os.CancellationSignal
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.Task
 import com.stellidex.astro.GeoLocation
 import com.stellidex.catalog.Place
 import com.stellidex.catalog.PlaceIndex
@@ -23,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /** Var platsen kommer ifrån. */
@@ -117,10 +117,10 @@ class LocationRepository(private val context: Context, scope: CoroutineScope) {
     suspend fun useDeviceLocation(): Boolean {
         if (!hasPermission()) return false
         loaded.await()
-        val client = LocationServices.getFusedLocationProviderClient(context)
-        // Först den senast kända platsen (kommer direkt), annars en ny mätning.
-        val found = client.lastLocation.awaitOrNull()
-            ?: client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null).awaitOrNull()
+        val manager = context.getSystemService(LocationManager::class.java) ?: return false
+        // Först den senast kända platsen (kommer direkt), annars en ny mätning via Androids inbyggda LocationManager.
+        val found = freshestLastKnown(manager)
+            ?: currentLocation(manager)
             ?: return false
 
         _location.value = UserLocation(GeoLocation(found.latitude, found.longitude, found.altitude), LocationSource.DEVICE)
@@ -159,15 +159,47 @@ class LocationRepository(private val context: Context, scope: CoroutineScope) {
         places.search(query, limit = 20, preferCountry = country)
     }
 
-    private suspend fun Task<Location>.awaitOrNull(): Location? = suspendCancellableCoroutine { continuation ->
-        addOnSuccessListener { continuation.resume(it) }
-        addOnFailureListener { continuation.resume(null) }
-        addOnCanceledListener { continuation.resume(null) }
+    /** Senast kända plats som fortfarande är färsk (högst ett dygn gammal). */
+    @SuppressLint("MissingPermission")
+    private fun freshestLastKnown(manager: LocationManager): Location? {
+        val now = System.currentTimeMillis()
+        return manager.getProviders(true)
+            .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+            .filter { now - it.time < MAX_LAST_KNOWN_AGE }
+            .maxByOrNull { it.time }
+    }
+
+    /** Begär en ny platsmätning från bästa tillgängliga inbyggda källa (utan Google Play Services). */
+    @SuppressLint("MissingPermission")
+    private suspend fun currentLocation(manager: LocationManager): Location? {
+        val enabled = manager.getProviders(true)
+        val provider = listOf(
+            LocationManager.FUSED_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.GPS_PROVIDER,
+        ).firstOrNull { it in enabled }
+            ?: enabled.firstOrNull { it != LocationManager.PASSIVE_PROVIDER }
+            ?: return null
+        return withTimeoutOrNull(LOCATION_TIMEOUT_MS) {
+            suspendCancellableCoroutine { continuation ->
+                val signal = CancellationSignal()
+                continuation.invokeOnCancellation { signal.cancel() }
+                runCatching {
+                    manager.getCurrentLocation(provider, signal, context.mainExecutor) { loc ->
+                        if (continuation.isActive) continuation.resume(loc)
+                    }
+                }.onFailure {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+            }
+        }
     }
 
     companion object {
         /** Stockholm – himlen ritas härifrån tills appen vet var man är. */
         val DEFAULT_LOCATION = GeoLocation(latitudeDeg = 59.3293, longitudeDeg = 18.0686)
+        private const val MAX_LAST_KNOWN_AGE = 24 * 60 * 60_000L
+        private const val LOCATION_TIMEOUT_MS = 15_000L
         private val KEY_LATITUDE = doublePreferencesKey("latitude")
         private val KEY_LONGITUDE = doublePreferencesKey("longitude")
         private val KEY_MODE = stringPreferencesKey("location_mode")

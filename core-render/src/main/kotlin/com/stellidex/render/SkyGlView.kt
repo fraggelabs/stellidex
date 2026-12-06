@@ -34,20 +34,29 @@ class SkyGlView(context: Context, private val renderer: SkyRenderer) : GLSurface
 
     /**
      * true medan himlen ska stå still bakom något som täcker den (helskärmssökningen): bilden ligger
-     * kvar, men inga nya ritas. Ytan behålls, så att himlen syns direkt när den släpps.
+     * kvar, men inga nya ritas och vsync-tråden vilar för att spara batteri. Ytan behålls, så att
+     * himlen syns direkt när den släpps.
      */
     @Volatile
     var frozen = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!value && ticking) {
+                vsyncHandler?.post { Choreographer.getInstance().postFrameCallback(onVsync) }
+            }
+        }
 
     private var vsyncThread: HandlerThread? = null
+    private var vsyncHandler: Handler? = null
 
     @Volatile
     private var ticking = false
 
     private val onVsync = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (!ticking) return
-            if (!uiDriven() && !frozen) {
+            if (!ticking || frozen) return
+            if (!uiDriven()) {
                 renderer.requestFrame(frameTimeNanos)
                 requestRender()
             }
@@ -67,14 +76,17 @@ class SkyGlView(context: Context, private val renderer: SkyRenderer) : GLSurface
         super.onResume()
         if (ticking) return
         val thread = HandlerThread("sky-vsync").also { it.start() }
+        val handler = Handler(thread.looper)
         vsyncThread = thread
+        vsyncHandler = handler
         ticking = true
         // Choreographer hör till tråden den hämtas på; därför hämtas den på vsync-tråden.
-        Handler(thread.looper).post { Choreographer.getInstance().postFrameCallback(onVsync) }
+        if (!frozen) handler.post { Choreographer.getInstance().postFrameCallback(onVsync) }
     }
 
     override fun onPause() {
         ticking = false
+        vsyncHandler = null
         vsyncThread?.quitSafely()
         vsyncThread = null
         super.onPause()

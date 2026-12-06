@@ -197,7 +197,7 @@ fun NightTimeline(
         if (clouds != null) clipPath(lane(cloudY, barH)) {
             drawRect(TRACK, Offset(left, cloudY), Size(width, barH))
             val hours = clouds.filter { it.timeMillis + HOUR > from && it.timeMillis < to }
-            // Varje värde gäller timmen fram till sin tid (SMHI anger slutet av timmen).
+            // Varje värde gäller timmen fram till sin tid ([timeMillis - 1 h, timeMillis]).
             hours.forEach { h ->
                 // Kanterna på hela pixlar: annars blir det ljusa eller mörka glipor mellan timmarna.
                 val a = kotlin.math.round(x(h.timeMillis - HOUR).coerceAtLeast(left))

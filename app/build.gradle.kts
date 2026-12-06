@@ -17,7 +17,13 @@ android {
         minSdk = 33
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
+    }
+
+    // F-Droid kräver att Googles signerade beroendeblock inte bakas in i APK eller AAB.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     buildTypes {
@@ -45,7 +51,6 @@ dependencies {
     implementation(project(":core-sensors"))
     implementation(project(":core-render"))
     implementation(project(":core-data"))
-    implementation(project(":feature-photo"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

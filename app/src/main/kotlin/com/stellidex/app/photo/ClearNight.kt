@@ -5,7 +5,7 @@ import com.stellidex.data.CloudHour
 
 /**
  * Den längsta klara stunden (högst två åttondelar moln) inom [window], enligt prognosens timmar.
- * Varje värde gäller timmen fram till sin tid (SMHI anger slutet av timmen).
+ * Varje värde gäller timmen fram till sin tid (`[timeMillis - 1 h, timeMillis]`).
  *
  * Den räknas bara om den är värd att gå ut för: minst två timmar, eller minst 70 % av ett kortare
  * fönster. Annars null.

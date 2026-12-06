@@ -1,0 +1,4 @@
+First open-source release (GPL-3.0):
+- All features unlocked: sky map, photo mode, 16 themes and 7 app icons
+- Removed Google Play Services and Play Billing (uses Android's built-in LocationManager)
+- Global cloud forecast powered by MET Norway (Locationforecast 2.0)

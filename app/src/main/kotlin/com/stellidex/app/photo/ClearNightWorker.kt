@@ -26,8 +26,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Notiser om klara, mörka nätter. Ett jobb i bakgrunden tittar några gånger per dag, och på
- * eftermiddagen och kvällen (14–21) räknar det ut nattens bästa tid för stjärnor och hämtar SMHI:s
- * molnprognos. Är det klart minst två timmar av den tiden kommer en notis – högst en per natt.
+ * eftermiddagen och kvällen (14–21) räknar det ut nattens bästa tid för stjärnor och hämtar MET
+ * Norways molnprognos. Är det klart minst två timmar av den tiden kommer en notis – högst en per
+ * natt.
  *
  * Inget räknas eller hämtas när notiserna är avslagna. Platsen är den appen redan har sparat.
  */

@@ -6,8 +6,6 @@ import com.stellidex.app.ui.Spacing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,17 +48,15 @@ import kotlinx.coroutines.withContext
 fun AboutSheet(
     visible: Boolean,
     onClose: () -> Unit,
-    premium: Boolean = false,
-    onTestPremium: (Boolean) -> Unit = {},
 ) {
     StellidexSheet(visible, onDismissRequest = onClose) {
-        AboutContent(onClose, premium, onTestPremium)
+        AboutContent(onClose)
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.AboutContent(onClose: () -> Unit, premium: Boolean, onTestPremium: (Boolean) -> Unit) {
-        Header(onClose, premium, onTestPremium)
+private fun androidx.compose.foundation.layout.ColumnScope.AboutContent(onClose: () -> Unit) {
+        Header(onClose)
         Section(stringResource(R.string.about_sources))
         Source(R.drawable.ic_star, SkyColors.Star, R.string.about_stars, R.string.about_stars_body, "CC BY-NC 3.0 IGO" to "https://creativecommons.org/licenses/by-nc/3.0/igo/")
         Source(R.drawable.ic_constellation, SkyColors.Constellation, R.string.about_lines, R.string.about_lines_body, "CC BY-SA" to "https://stellarium.org/")
@@ -70,7 +66,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.AboutContent(onClose:
         Source(R.drawable.ic_location, MaterialTheme.colorScheme.primary, R.string.about_places, R.string.about_places_body, "GeoNames, CC BY 4.0" to "https://creativecommons.org/licenses/by/4.0/")
         Source(R.drawable.ic_galaxy, SkyColors.Star, R.string.about_milky_way, R.string.about_milky_way_body, "ESA, Gaia DPAC" to "https://www.cosmos.esa.int/web/gaia-users/license")
         Source(R.drawable.ic_nebula, MaterialTheme.colorScheme.primary, R.string.about_messier, R.string.about_messier_body)
-        Source(R.drawable.ic_camera, MaterialTheme.colorScheme.primary, R.string.about_clouds, R.string.about_clouds_body, "SMHI, CC BY 4.0" to "https://creativecommons.org/licenses/by/4.0/")
+        Source(R.drawable.ic_camera, MaterialTheme.colorScheme.primary, R.string.about_clouds, R.string.about_clouds_body, "MET Norway, CC BY 4.0" to "https://api.met.no/doc/License")
 
         Section(stringResource(R.string.about_privacy))
         Paragraph(stringResource(R.string.about_privacy_location))
@@ -80,17 +76,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.AboutContent(onClose:
         Section(stringResource(R.string.about_licenses))
         Paragraph(stringResource(R.string.about_licenses_body))
         Spacer(Modifier.height(Spacing.s))
+        LicenseText(stringResource(R.string.about_license_gpl), "GNU General Public License v3.0", "licenses/gpl-3.0.txt")
         LicenseText(stringResource(R.string.about_license_apache), "Apache License 2.0", "licenses/apache-2.0.txt")
         LicenseText(stringResource(R.string.about_license_mit), "MIT License", "licenses/mit-astronomy-engine.txt")
 }
 
-/**
- * Rubriken. Testbrytaren för Premium (tills Play Billing finns): tryck sju gånger på versionen.
- * Ska bort eller bindas till testbyggen före publicering.
- */
+/** Rubriken: appens namn, version, kort beskrivning, upphovsperson och länk till källkod/hemsida. */
 @Composable
-private fun Header(onClose: () -> Unit, premium: Boolean, onTestPremium: (Boolean) -> Unit) {
-    var taps by remember { mutableStateOf(0) }
+private fun Header(onClose: () -> Unit) {
     val context = LocalContext.current
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
@@ -98,18 +91,10 @@ private fun Header(onClose: () -> Unit, premium: Boolean, onTestPremium: (Boolea
     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Text("Stellidex", style = androidx.compose.material3.MaterialTheme.typography.headlineLarge, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-            val testOn = stringResource(R.string.premium_test_on)
-            val testOff = stringResource(R.string.premium_test_off)
             Text(
-                stringResource(R.string.about_version, version), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = androidx.compose.material3.ripple()) {
-                    taps++
-                    if (taps >= 7) {
-                        taps = 0
-                        onTestPremium(!premium)
-                        android.widget.Toast.makeText(context, if (!premium) testOn else testOff, android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                },
+                stringResource(R.string.about_version, version),
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         androidx.compose.material3.IconButton(onClick = onClose) {
@@ -122,7 +107,21 @@ private fun Header(onClose: () -> Unit, premium: Boolean, onTestPremium: (Boolea
         color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp),
     )
+    Text(
+        stringResource(R.string.about_author),
+        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = Spacing.s),
+    )
+    Row(
+        Modifier.padding(start = 24.dp, end = 24.dp, top = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    ) {
+        LinkChip(stringResource(R.string.about_website_label), PROJECT_URL)
+    }
 }
+
+private const val PROJECT_URL = "https://github.com/fraggelabs/stellidex"
 
 @Composable
 private fun Section(title: String) {
@@ -161,7 +160,7 @@ private fun Source(icon: Int, @Suppress("UNUSED_PARAMETER") tint: Color, title: 
 private fun LinkChip(label: String, url: String) {
     val uriHandler = LocalUriHandler.current
     androidx.compose.material3.AssistChip(
-        onClick = { runCatching { uriHandler.openUri(url) } },
+        onClick = { if (url.startsWith("https://")) runCatching { uriHandler.openUri(url) } },
         label = { Text(label) },
         modifier = Modifier.padding(top = 4.dp),
     )

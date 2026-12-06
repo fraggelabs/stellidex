@@ -1,0 +1,17 @@
+Stellidex är en fri och öppen stjärnkarta och astrofotoplanerare för Android.
+
+Peka telefonen mot natthimlen och se vad som lyser:
+- 8 870 stjärnor från Hipparcos-katalogen, 88 stjärnbilder och Vintergatan
+- Sol, måne, planeter, Messier-objekt och satelliter (ISS och Starlink)
+- Mjuk OpenGL ES 3.0-rendering med tidsresa och sökning helt offline
+
+Planera nattens stjärnskådning och fotografering:
+- Nattens bästa mörka fönster med tidslinje för himmel, moln, måne och Vintergatan
+- Global timvis molnprognos från MET Norway
+- Förslag på Messier-mål, månkalender för 30 nätter och kamerakalkylator (NPF-regeln)
+- Norrsken (Kp-index), synliga ISS-passager och meteorsvärmar med valfria notiser
+
+Gjord för mörker:
+- Alltid mörkt Material 3 Expressive-gränssnitt med 16 färgteman och 7 appikoner
+- Riktigt rött nattläge som bevarar mörkerseendet
+- Inget konto, ingen spårning, inga annonser och inga Google Play-beroenden
