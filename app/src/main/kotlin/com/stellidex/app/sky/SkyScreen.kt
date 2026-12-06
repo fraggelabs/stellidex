@@ -25,7 +25,6 @@ import com.stellidex.app.settings.AboutSheet
 import com.stellidex.app.settings.AppearanceSheet
 import com.stellidex.app.settings.LocationSheet
 import com.stellidex.app.settings.MissingLocationCard
-import com.stellidex.app.settings.PremiumSheet
 import com.stellidex.app.ui.SkyColors
 import com.stellidex.app.ui.StellidexSheet
 
@@ -139,14 +138,22 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     val currentSatellites by androidx.compose.runtime.rememberUpdatedState(satellites)
     val nightMode by viewModel.nightMode.collectAsStateWithLifecycle()
 
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
+    // Helt täckt av fotoläget eller inställningarna → pausa OpenGL, sensorer och 1 s-loopar.
+    val skyHidden = paused || showSettings
+    // Aktiv himmel (inte täckt och inte fryst bakom sökningen) → kör bildruteloopar.
+    val skyActive = !skyHidden && !showSearch
+
     LaunchedEffect(scene) { renderer.scene = scene }
 
     // Himlens egen tråd räknar ut kameran och ritar i takt med skärmen (se SkyGlView). När man styr
     // himlen med fingret (drag, nyp, finjustering) görs det i stället här, i samma bildruta som
-    // fingrets rörelse kom in.
-    LaunchedEffect(glView) {
+    // fingrets rörelse kom in. Pausas när himlen inte syns eller står still bakom sökningen.
+    LaunchedEffect(glView, skyActive) {
         val gl = glView ?: return@LaunchedEffect
         gl.uiDriven = { touching.get() || !viewModel.camera.followDevice }
+        if (!skyActive) return@LaunchedEffect
         while (true) withFrameNanos { time ->
             if (gl.uiDriven()) {
                 renderer.requestFrame(time)
@@ -204,18 +211,31 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
         viewModel.orientation.displayRotation = view.display?.rotation ?: 0
     }
 
-    // Sensorer och ritning är bara igång medan appen syns – annars drar de batteri i onödan. Det
-    // gäller också när fotoläget täcker himlen ([paused]); grafikminnet behålls, så den startar direkt.
-    LifecycleResumeEffect(glView, paused) {
-        if (paused) return@LifecycleResumeEffect onPauseOrDispose {}
+    // OpenGL och 1 s-beräkningar är bara igång medan himlen faktiskt syns – inte i bakgrunden eller
+    // bakom fotoläget/inställningarna. Grafikminnet behålls, så himlen startar direkt igen.
+    LifecycleResumeEffect(glView, skyHidden) {
+        if (skyHidden) {
+            viewModel.setActive(false)
+            return@LifecycleResumeEffect onPauseOrDispose {}
+        }
         view.keepScreenOn = true
-        viewModel.orientation.displayRotation = view.display?.rotation ?: 0
-        viewModel.orientation.start()
+        viewModel.setActive(true)
         glView?.onResume()
         onPauseOrDispose {
             glView?.onPause()
-            viewModel.orientation.stop()
+            viewModel.setActive(false)
             view.keepScreenOn = false
+        }
+    }
+
+    // 100 Hz-sensorerna (gyro + kompass) kör bara när himlen syns OCH följer telefonen – i manuellt
+    // panoreringsläge sparas batteriet genom att sensorerna stängs av.
+    LifecycleResumeEffect(skyHidden, following) {
+        if (skyHidden || !following) return@LifecycleResumeEffect onPauseOrDispose {}
+        viewModel.orientation.displayRotation = view.display?.rotation ?: 0
+        viewModel.orientation.start()
+        onPauseOrDispose {
+            viewModel.orientation.stop()
         }
     }
 
@@ -245,8 +265,6 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
         if (headingQuality == HeadingQuality.GOOD) showCalibration = false
     }
     var showLayers by rememberSaveable { mutableStateOf(false) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
-    var showSearch by rememberSaveable { mutableStateOf(false) }
     val searchState = androidx.compose.material3.rememberSearchBarState()
     // Medan sökningen är öppen står himlen still: stjärnorna och namnen ritas inte om varje bildruta.
     // Namnen ritas på samma tråd som sökningen, och annars konkurrerar de om tiden och sökningens
@@ -255,8 +273,6 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showLocation by rememberSaveable { mutableStateOf(false) }
-    var showPremium by rememberSaveable { mutableStateOf(false) }
-    val premium by viewModel.premium.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     var showTime by rememberSaveable { mutableStateOf(false) }
     val fixedTime by viewModel.fixedTime.collectAsStateWithLifecycle()
@@ -273,7 +289,8 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     var heading by remember { mutableFloatStateOf(0f) }
     var centerConstellation by remember { mutableIntStateOf(-1) }
     val indexByAbbreviation = remember { viewModel.constellations.withIndex().associate { it.value.abbreviation to it.index } }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(skyActive) {
+        if (!skyActive) return@LaunchedEffect
         var lastLookup = 0L
         while (true) {
             val now = withFrameNanos { it }
@@ -328,8 +345,8 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
     // en stund stängs arket. Medan arket är uppdraget byts inget – då läser man.
     var aiming by rememberSaveable { mutableStateOf(false) }
     val currentBodies by androidx.compose.runtime.rememberUpdatedState(bodyLabels)
-    LaunchedEffect(aiming, layers) {
-        if (!aiming) return@LaunchedEffect
+    LaunchedEffect(aiming, layers, skyActive) {
+        if (!aiming || !skyActive) return@LaunchedEffect
         var candidate: SkyObject? = null
         var candidateSince = 0L
         var emptySince = 0L
@@ -424,7 +441,7 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 deepSkyLabels = viewModel.deepSkyLabels,
                 deepSkyTypes = viewModel.deepSkyTypes,
                 skyNow = viewModel::skyNow,
-                running = !showSearch,
+                running = skyActive,
                 satellites = satellites,
                 compassShort = compassShort,
                 selection = selection,
@@ -608,17 +625,10 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                     }
                     var photoCenter by remember { mutableStateOf(Offset.Zero) }
                     androidx.compose.material3.IconButton(
-                        onClick = { showSearch = false; showCalibration = false; if (premium) onOpenPhoto(photoCenter) else showPremium = true },
+                        onClick = { showSearch = false; showCalibration = false; onOpenPhoto(photoCenter) },
                         modifier = Modifier.onGloballyPositioned { photoCenter = it.boundsInRoot().center },
                     ) {
-                        // Hänglåset som märke: fotoläget ingår i Premium.
-                        androidx.compose.material3.BadgedBox(badge = {
-                            if (!premium) androidx.compose.material3.Badge {
-                                Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.appearance_locked), modifier = Modifier.size(10.dp))
-                            }
-                        }) {
-                            Icon(painterResource(R.drawable.ic_camera), contentDescription = stringResource(R.string.action_photo))
-                        }
+                        Icon(painterResource(R.drawable.ic_camera), contentDescription = stringResource(R.string.action_photo))
                     }
                     androidx.compose.material3.IconButton(onClick = { showCalibration = false; showSearch = false; showLayers = true }) {
                         Icon(painterResource(R.drawable.ic_layers), contentDescription = stringResource(R.string.action_layers))
@@ -682,24 +692,20 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                     onAbout = { showAbout = true },
                     onAppearance = { showAppearance = true },
                     onLocation = { showLocation = true },
-                    backEnabled = !showAbout && !showAppearance && !showLocation && !showPremium,
+                    backEnabled = !showAbout && !showAppearance && !showLocation,
                 )
             }
             // Arken från inställningarna.
             AboutSheet(
                 visible = showAbout,
                 onClose = { showAbout = false },
-                premium = premium,
-                onTestPremium = viewModel::setTestPremium,
             )
             AppearanceSheet(
                 visible = showAppearance,
                 themeId = appearance.themeId,
                 iconId = appearance.iconId,
-                premium = premium,
                 onTheme = viewModel::setTheme,
                 onIcon = viewModel::setIcon,
-                onPremium = { showPremium = true },
                 onClose = { showAppearance = false },
                 dynamicColor = appearance.dynamicColor,
                 onDynamicColor = viewModel::setDynamicColor,
@@ -725,11 +731,6 @@ fun SkyScreen(viewModel: SkyViewModel, paused: Boolean = false, onOpenPhoto: (Of
                 search = viewModel::searchPlaces,
                 onPlace = viewModel::usePlace,
                 onClose = { showLocation = false },
-            )
-            PremiumSheet(
-                visible = showPremium,
-                premium = premium,
-                onClose = { showPremium = false },
             )
             }
         }

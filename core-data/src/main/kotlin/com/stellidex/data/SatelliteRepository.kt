@@ -13,7 +13,6 @@ import okhttp3.Request
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneOffset
-import java.util.concurrent.TimeUnit
 
 /** De satellitgrupper appen kan visa. */
 enum class SatelliteGroup(
@@ -39,17 +38,11 @@ enum class SatelliteGroup(
  */
 class SatelliteRepository(context: Context, private val scope: CoroutineScope) {
 
+    private val http: OkHttpClient get() = NetworkClient.shared
     private val directory = File(context.filesDir, "satellites")
     private val flows = SatelliteGroup.entries.associateWith { MutableStateFlow<List<OrbitalElements>>(emptyList()) }
     private val lastAttempt = HashMap<SatelliteGroup, Long>()
     private val loaded = HashSet<SatelliteGroup>()
-
-    private val http by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build()
-    }
 
     fun elements(group: SatelliteGroup): StateFlow<List<OrbitalElements>> = flows.getValue(group)
 
@@ -95,15 +88,11 @@ class SatelliteRepository(context: Context, private val scope: CoroutineScope) {
                 .build()
             val text = http.newCall(request).execute().use { response ->
                 check(response.isSuccessful) { "HTTP ${response.code}" }
-                response.body.string()
+                NetworkClient.readTextBounded(response.body, MAX_RESPONSE_BYTES) ?: error("för stort svar")
             }
             val parsed = parseCsv(text)
             check(parsed.isNotEmpty()) { "inga banelement" }
-            directory.mkdirs()
-            // Skriv först till en tillfällig fil, så att en avbruten hämtning aldrig förstör det sparade.
-            val temporary = File(directory, group.fileName + ".tmp")
-            temporary.writeText(text)
-            temporary.renameTo(file)
+            NetworkClient.writeTextAtomic(file, text)
             flows.getValue(group).value = usable(parsed)
         }
     }
@@ -120,7 +109,8 @@ class SatelliteRepository(context: Context, private val scope: CoroutineScope) {
     companion object {
         private const val RETRY_AFTER_FAILURE = HOUR
         private const val MAX_ELEMENT_AGE = 14 * 24 * HOUR
-        private const val USER_AGENT = "Stellidex/1.0 (Android stargazing app)"
+        private const val MAX_RESPONSE_BYTES = 12L * 1024 * 1024
+        private const val USER_AGENT = "Stellidex/1.0.0 (+https://github.com/fraggelabs/stellidex)"
 
         /**
          * CelesTrak:s CSV-format (OMM): en rubrikrad och en rad per satellit. Kolumnerna läses efter

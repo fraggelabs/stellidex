@@ -10,7 +10,7 @@ import com.stellidex.app.R
  * En appikon: bakgrundens toning, motivets färg och motivet (sökarring, månskära och stjärnbild) som
  * i ikonfilerna (`ic_launcher_*`).
  */
-class AppIcon(val id: String, val nameRes: Int, val top: Color, val bottom: Color, val stars: Color, val foreground: Int, val free: Boolean = false)
+class AppIcon(val id: String, val nameRes: Int, val top: Color, val bottom: Color, val stars: Color, val foreground: Int)
 
 /**
  * Appikonerna. Varje ikon är ett alias för appens aktivitet i manifestet (`.icon.<id>`); den valda
@@ -18,7 +18,7 @@ class AppIcon(val id: String, val nameRes: Int, val top: Color, val bottom: Colo
  */
 object AppIcons {
     val ALL = listOf(
-        AppIcon("dusk", R.string.icon_dusk, Color(0xFF0B1026), Color(0xFF05060F), Color(0xFFB4C8A2), R.drawable.ic_launcher_foreground, free = true),
+        AppIcon("dusk", R.string.icon_dusk, Color(0xFF0B1026), Color(0xFF05060F), Color(0xFFB4C8A2), R.drawable.ic_launcher_foreground),
         AppIcon("violet", R.string.icon_violet, Color(0xFF3E3F75), Color(0xFF1C1D3F), Color.White, R.drawable.ic_launcher_fg_violet),
         AppIcon("deepsea", R.string.icon_deepsea, Color(0xFF1F4A63), Color(0xFF0E1E2E), Color.White, R.drawable.ic_launcher_fg_deepsea),
         AppIcon("sunset", R.string.icon_sunset, Color(0xFFC9706A), Color(0xFF3F2145), Color(0xFFFFF4EC), R.drawable.ic_launcher_fg_sunset),

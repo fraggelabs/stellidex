@@ -80,14 +80,13 @@ class MainActivity : ComponentActivity() {
         }
 
         val app = application as StellidexApp
-        // Temat och köpstatusen läses innan första bilden, så att appen inte blinkar i standardtemat.
-        kotlinx.coroutines.runBlocking { app.appearance.ready(); app.premium.ready() }
-        com.stellidex.app.ui.ThemeState.current = com.stellidex.app.ui.ThemeState.resolve(app.appearance.appearance.value.themeId, app.premium.unlocked.value)
+        // Temat läses innan första bilden, så att appen inte blinkar i standardtemat.
+        kotlinx.coroutines.runBlocking { app.appearance.ready() }
+        com.stellidex.app.ui.ThemeState.current = com.stellidex.app.ui.ThemeState.resolve(app.appearance.appearance.value.themeId)
         openTab.value = tabFrom(intent)
         setContent {
             val appearance by app.appearance.appearance.collectAsState()
-            val premium by app.premium.unlocked.collectAsState()
-            val theme = com.stellidex.app.ui.ThemeState.resolve(appearance.themeId, premium)
+            val theme = com.stellidex.app.ui.ThemeState.resolve(appearance.themeId)
             androidx.compose.runtime.SideEffect { com.stellidex.app.ui.ThemeState.current = theme }
             val nightMode by app.layers.nightMode.collectAsState()
             StellidexTheme(dynamicColor = appearance.dynamicColor, night = nightMode) {

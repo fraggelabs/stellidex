@@ -114,9 +114,14 @@ fun SkyOverlay(
         appear.animateTo(if (aiming) 1f else 0f, if (aiming) spatial else effects)
     }
 
-    // Pilen gungar sakta fram och tillbaka mot kanten, så att den syns utan att stressa.
+    // Pilen gungar sakta fram och tillbaka mot kanten – bara när himlen kör och något är valt.
     val arrowPulse = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
+    val hasSelection = selection != null
+    LaunchedEffect(running, hasSelection) {
+        if (!running || !hasSelection) {
+            arrowPulse.snapTo(0f)
+            return@LaunchedEffect
+        }
         arrowPulse.animateTo(
             1f,
             androidx.compose.animation.core.infiniteRepeatable(
@@ -130,16 +135,20 @@ fun SkyOverlay(
     val chosenGlow = remember { com.stellidex.app.ui.GlowShader() }
     val satelliteGlow = remember { com.stellidex.app.ui.GlowShader() }
 
+    // Återanvända buffertar för ritningen (undviker minnesallokeringar 120 gånger per sekund).
+    val point = remember { FloatArray(2) }
+    val satDirection = remember { FloatArray(3) }
+    val aheadDirection = remember { FloatArray(3) }
+    val ahead = remember { FloatArray(2) }
+    val occupied = remember { ArrayList<Rect>(48) }
+    val arrowPath = remember { Path() }
+
     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val onSurface = androidx.compose.material3.MaterialTheme.colorScheme.onSurface
     Canvas(modifier.fillMaxSize()) {
         // Kameran för just den här skärmuppdateringen (inte "den senaste"), så att namnen följer himlen.
         val camera = renderer.cameraAt(frameTick) ?: return@Canvas
-        val point = FloatArray(2)
         val nowMillis = skyNow()
-        val satDirection = FloatArray(3)
-        val aheadDirection = FloatArray(3)
-        val ahead = FloatArray(2)
 
         /** Satellitens färdriktning på skärmen i grader (0 = åt höger), räknat från [from]. */
         fun headingOf(sat: SatelliteMark, from: Offset): Float {
@@ -147,7 +156,7 @@ fun SkyOverlay(
             if (!camera.projectEquatorial(aheadDirection[0], aheadDirection[1], aheadDirection[2], ahead)) return 0f
             return Math.toDegrees(kotlin.math.atan2((ahead[1] - from.y).toDouble(), (ahead[0] - from.x).toDouble())).toFloat()
         }
-        val occupied = ArrayList<Rect>(48)
+        occupied.clear()
         placed.clear()
 
         fun layout(text: String, style: TextStyle, key: String): TextLayoutResult =
@@ -176,7 +185,7 @@ fun SkyOverlay(
         }
 
         // Väderstrecken på marken. De reserverar sin plats så att inga namn hamnar ovanpå dem.
-        drawCompassPoints(camera, compassShort, measurer, layouts, occupied)
+        drawCompassPoints(camera, compassShort, measurer, layouts, occupied, point)
 
         // Det valda objektet: punkten får ett sken i sin egen färg och namnet blir stort. Båda
         // ploppar upp med en liten studs när man trycker. Ritas först, så att namnet alltid får plats.
@@ -235,10 +244,10 @@ fun SkyOverlay(
         }
 
         // Den upptonade stjärnbildens namn först, så att det alltid får plats.
-        val lit = constellationLabels.filter { renderer.constellationHighlight((it.obj as SkyObject.ConstellationFigure).index) > 0.02f }
         if (layers.constellationNames) {
-            for (c in lit) {
+            for (c in constellationLabels) {
                 val h = renderer.constellationHighlight((c.obj as SkyObject.ConstellationFigure).index)
+                if (h <= 0.02f) continue
                 label(c, SkyLabelStyles.ConstellationLit, "cl", SkyColors.Constellation.copy(alpha = 0.6f + 0.4f * h), centered = true, offsetPx = 0f)
             }
         }
@@ -305,7 +314,7 @@ fun SkyOverlay(
         }
         if (layers.constellationNames) {
             for (constellation in constellationLabels) {
-                if (constellation in lit) continue
+                if (renderer.constellationHighlight((constellation.obj as SkyObject.ConstellationFigure).index) > 0.02f) continue
                 label(constellation, SkyLabelStyles.Constellation, "c", SkyColors.Constellation.copy(alpha = 0.5f), centered = true, offsetPx = 0f)
             }
         }
@@ -323,7 +332,7 @@ fun SkyOverlay(
         if (chosen != null && !chosenOnScreen) {
             val d = if (chosenSatellite != null) satDirection.also { chosenSatellite.directionAt(nowMillis, it) } else chosen.direction
             camera.screenDirectionEquatorial(d[0], d[1], d[2], point)
-            drawGuideArrow(guideArea, point[0], point[1], arrowPulse.value, accent)
+            drawGuideArrow(guideArea, point[0], point[1], arrowPulse.value, accent, arrowPath)
         }
     }
 }
@@ -398,7 +407,7 @@ class GuideInsets(val left: Float, val top: Float, val right: Float, val bottom:
  * vid kanten av [area] i riktning ([dx], [dy]) från mitten (skärmens riktningar, y nedåt).
  * Den gungar sakta utåt mot målet.
  */
-private fun DrawScope.drawGuideArrow(area: Rect, dx: Float, dy: Float, pulse: Float, accent: Color) {
+private fun DrawScope.drawGuideArrow(area: Rect, dx: Float, dy: Float, pulse: Float, accent: Color, arrow: Path) {
     val length = kotlin.math.hypot(dx, dy)
     // Rakt bakom oss finns ingen bästa riktning – vänd dig om, säger en pil nedåt.
     val ux = if (length < 1e-4f) 0f else dx / length
@@ -419,16 +428,15 @@ private fun DrawScope.drawGuideArrow(area: Rect, dx: Float, dy: Float, pulse: Fl
     val halfHead = 17.dp.toPx()
     val shaft = 20.dp.toPx()
     val halfShaft = 6.dp.toPx()
-    val arrow = Path().apply {
-        moveTo(0f, 0f)
-        lineTo(-head, -halfHead)
-        lineTo(-head, -halfShaft)
-        lineTo(-head - shaft, -halfShaft)
-        lineTo(-head - shaft, halfShaft)
-        lineTo(-head, halfShaft)
-        lineTo(-head, halfHead)
-        close()
-    }
+    arrow.rewind()
+    arrow.moveTo(0f, 0f)
+    arrow.lineTo(-head, -halfHead)
+    arrow.lineTo(-head, -halfShaft)
+    arrow.lineTo(-head - shaft, -halfShaft)
+    arrow.lineTo(-head - shaft, halfShaft)
+    arrow.lineTo(-head, halfShaft)
+    arrow.lineTo(-head, halfHead)
+    arrow.close()
     // Rundade hörn: samma form ritas också med en tjock, rund kantlinje.
     val round = Stroke(width = 6.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round)
 
@@ -451,8 +459,8 @@ private fun DrawScope.drawCompassPoints(
     measurer: TextMeasurer,
     layouts: HashMap<String, TextLayoutResult>,
     occupied: MutableList<Rect>,
+    point: FloatArray,
 ) {
-    val point = FloatArray(2)
     for (i in labels.indices) {
         val azimuth = Math.toRadians(i * 45.0)
         // Ritas 4° under horisonten: på marken, nedanför trädlinjen.

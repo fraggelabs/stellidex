@@ -16,7 +16,6 @@ import java.io.File
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneOffset
-import java.util.concurrent.TimeUnit
 
 /** Kp-prognosen och när den hämtades, eller null om den aldrig gått att hämta. */
 data class KpForecast(val periods: List<KpPeriod>, val fetchedMillis: Long)
@@ -28,14 +27,8 @@ data class KpForecast(val periods: List<KpPeriod>, val fetchedMillis: Long)
  */
 class SpaceWeatherRepository(context: Context) {
 
+    private val http: OkHttpClient get() = NetworkClient.shared
     private val file = File(context.cacheDir, "kp.json")
-
-    private val http by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .build()
-    }
 
     suspend fun kp(): KpForecast? = withContext(Dispatchers.IO) {
         val cached = readCache()
@@ -47,11 +40,11 @@ class SpaceWeatherRepository(context: Context) {
         try {
             http.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use cached
-                val text = response.body.string()
+                val text = NetworkClient.readTextBounded(response.body, MAX_RESPONSE_BYTES) ?: return@use cached
                 val periods = parse(text)
                 if (periods.isEmpty()) return@use cached
                 val now = System.currentTimeMillis()
-                runCatching { file.writeText("$now\n$text") }
+                runCatching { NetworkClient.writeTextAtomic(file, "$now\n$text") }
                 KpForecast(periods, now)
             }
         } catch (e: IOException) {
@@ -67,7 +60,8 @@ class SpaceWeatherRepository(context: Context) {
 
     companion object {
         private const val MAX_AGE = 60 * 60_000L
-        private const val USER_AGENT = "Stellidex/1.0 (Android stargazing app)"
+        private const val MAX_RESPONSE_BYTES = 1L * 1024 * 1024
+        private const val USER_AGENT = "Stellidex/1.0.0 (+https://github.com/fraggelabs/stellidex)"
 
         /**
          * Två format förekommer: en lista med objekt ({"time_tag", "kp", "observed"}) eller, äldre, en

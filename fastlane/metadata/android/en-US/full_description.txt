@@ -1,0 +1,17 @@
+Stellidex is a free and open-source star map and astrophotography planner for Android.
+
+Point your phone at the night sky to see what is shining:
+- 8,870 stars from the Hipparcos catalogue, 88 constellations and the Milky Way
+- Sun, Moon, planets, Messier deep-sky objects and satellites (ISS and Starlink)
+- Smooth OpenGL ES 3.0 rendering with time travel and offline search
+
+Plan tonight's stargazing and photography:
+- Best dark window of the night with moon, Milky Way and twilight timeline
+- Global hourly cloud forecast from MET Norway
+- Messier target suggestions, 30-night moon calendar and NPF camera calculator
+- Aurora (Kp index), visible ISS passes and meteor showers with optional alerts
+
+Designed for dark skies:
+- Always-dark Material 3 Expressive interface with 16 themes and 7 app icons
+- True red night mode to preserve your night vision
+- Offline-first, no account, no tracking, no ads and no Google Play dependencies

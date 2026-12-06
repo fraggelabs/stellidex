@@ -11,43 +11,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Stellidex Premium: ett engångsköp som låser upp fotoläget, alla färgteman och alla appikoner.
- *
- * Play Billing kopplas in när Play-kontot finns. Tills dess finns bara en testbrytare (sparad på
- * telefonen) så att det låsta och det upplåsta går att prova. Den ska bort eller bindas till
- * testbyggen innan appen publiceras.
- */
-class Premium(private val context: Context, private val scope: CoroutineScope) {
-
-    private val _unlocked = MutableStateFlow(false)
-    val unlocked: StateFlow<Boolean> = _unlocked
-
-    /** Läst från fil; tills dess är allt låst (det som ändå syns först är himlen, som är gratis). */
-    private val _loaded = MutableStateFlow(false)
-    val loaded: StateFlow<Boolean> = _loaded
-
-    init {
-        scope.launch {
-            _unlocked.value = context.settingsStore.data.first()[TEST_UNLOCK] ?: false
-            _loaded.value = true
-        }
-    }
-
-    /** Väntar tills köpstatusen är läst från fil. */
-    suspend fun ready() { _loaded.first { it } }
-
-    /** Testbrytaren: lås upp eller lås igen utan köp. */
-    fun setTestUnlocked(on: Boolean) {
-        _unlocked.value = on
-        scope.launch { context.settingsStore.edit { it[TEST_UNLOCK] = on } }
-    }
-
-    private companion object {
-        val TEST_UNLOCK = booleanPreferencesKey("premium_test_unlock")
-    }
-}
-
-/**
  * Utseendet: himmelstemat och appikonen (id:n; okända id:n blir standard) och om telefonens färger
  * (Material You) används i stället för Stellidex egna. Gränssnittet är alltid mörkt.
  */

@@ -119,9 +119,10 @@ fun ObjectSheetContent(details: ObjectDetails, onClose: () -> Unit, onPeekHeight
             if (!sidePanel) MoreBelowHint(visible = collapsed)
         }
 
-        // Resten, som kommer fram när man drar upp arket.
+        // Resten, som kommer fram när man drar upp arket. Animationerna kör bara när bilden syns.
+        val pictureVisible = sidePanel || !collapsed
         Box(Modifier.fillMaxWidth().height(if (sidePanel) 200.dp else 280.dp), contentAlignment = Alignment.Center) {
-            ObjectPicture(details, Modifier.fillMaxSize())
+            ObjectPicture(details, Modifier.fillMaxSize(), animate = pictureVisible)
         }
         val facts = details.facts.filter { it.label != FactLabel.LATIN_NAME }
         if (facts.isNotEmpty()) {
@@ -162,12 +163,18 @@ private fun HeroTitle(title: String, modifier: Modifier = Modifier) {
 @Composable
 private fun MoreBelowHint(visible: Boolean) {
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "ledtråd")
-    val bob by rememberInfiniteTransition(label = "gung").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pil",
-    )
+    // Gungar bara medan ledtråden faktiskt syns – inte när arket är uppdraget.
+    val bob = if (visible) {
+        val animated by rememberInfiniteTransition(label = "gung").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1100, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "pil",
+        )
+        animated
+    } else {
+        0f
+    }
     Row(
         Modifier.fillMaxWidth().padding(top = 4.dp, end = 12.dp).alpha(alpha),
         horizontalArrangement = Arrangement.Center,
@@ -222,16 +229,16 @@ private fun FactList(facts: List<Fact>) {
 
 /** Bilden överst i arket, beroende på vad det är. */
 @Composable
-private fun ObjectPicture(details: ObjectDetails, modifier: Modifier) {
+private fun ObjectPicture(details: ObjectDetails, modifier: Modifier, animate: Boolean) {
     val obj = details.obj
     when {
-        obj is SkyObject.Body -> Globe(obj.body, details.bodyState, details.title, modifier)
+        obj is SkyObject.Body -> Globe(obj.body, details.bodyState, details.title, modifier, animate = animate)
         details.kind == ObjectKind.CONSTELLATION -> ConstellationFigure(details.figure, modifier)
         details.kind == ObjectKind.GALAXY -> GalaxyPicture(modifier)
         details.kind == ObjectKind.NEBULA -> NebulaPicture(modifier)
         details.kind == ObjectKind.CLUSTER -> ClusterPicture(modifier)
-        details.kind == ObjectKind.SATELLITE -> SatellitePicture(modifier)
-        else -> StarPicture(details.colorIndexBV, modifier)
+        details.kind == ObjectKind.SATELLITE -> SatellitePicture(modifier, animate = animate)
+        else -> StarPicture(details.colorIndexBV, modifier, animate = animate)
     }
 }
 
@@ -240,23 +247,28 @@ private fun ObjectPicture(details: ObjectDetails, modifier: Modifier) {
  * till skillnad från en stjärna, som står still och glimtar.
  */
 @Composable
-private fun SatellitePicture(modifier: Modifier) {
-    val progress by rememberInfiniteTransition(label = "bana").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
-        label = "läge",
-    )
+private fun SatellitePicture(modifier: Modifier, animate: Boolean) {
+    val progress = if (animate) {
+        val animated by rememberInfiniteTransition(label = "bana").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+            label = "läge",
+        )
+        animated
+    } else {
+        0.5f
+    }
     val glow = remember { com.stellidex.app.ui.GlowShader() }
+    val arc = remember { androidx.compose.ui.graphics.Path() }
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         // Bågen: från nere till vänster, upp över mitten, ner till höger.
         fun along(t: Float) = Offset(w * (0.12f + 0.76f * t), h * (0.78f - 0.56f * (1f - (2f * t - 1f) * (2f * t - 1f))))
-        val arc = androidx.compose.ui.graphics.Path().apply {
-            moveTo(along(0f).x, along(0f).y)
-            for (i in 1..40) along(i / 40f).let { lineTo(it.x, it.y) }
-        }
+        arc.rewind()
+        arc.moveTo(along(0f).x, along(0f).y)
+        for (i in 1..40) along(i / 40f).let { arc.lineTo(it.x, it.y) }
         drawPath(arc, SkyColors.Satellite.copy(alpha = 0.18f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 6.dp.toPx()))))
         val at = along(progress)
         val r = 26.dp.toPx()
@@ -268,13 +280,18 @@ private fun SatellitePicture(modifier: Modifier) {
 
 /** En stjärna som lyser och glimtar svagt, i sin egen färg. */
 @Composable
-private fun StarPicture(bv: Float, modifier: Modifier) {
-    val twinkle by rememberInfiniteTransition(label = "glimt").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart),
-        label = "fas",
-    )
+private fun StarPicture(bv: Float, modifier: Modifier, animate: Boolean) {
+    val twinkle = if (animate) {
+        val animated by rememberInfiniteTransition(label = "glimt").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart),
+            label = "fas",
+        )
+        animated
+    } else {
+        0f
+    }
     val color = starColorFor(bv)
     val glow = remember { com.stellidex.app.ui.GlowShader() }
     Canvas(modifier) {

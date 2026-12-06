@@ -102,21 +102,15 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
     private class SatelliteInfo(val name: String, val look: SatelliteLook, val dark: Boolean)
     fun setNightMode(on: Boolean) = app.layers.setNightMode(on)
 
-    /** Premium: fotoläget, teman och appikoner. */
-    val premium: StateFlow<Boolean> = app.premium.unlocked
-
     /** Valt tema och appikon. */
     val appearance: StateFlow<com.stellidex.data.Appearance> = app.appearance.appearance
 
     fun setTheme(id: String) = app.appearance.setTheme(id)
 
-
     fun setDynamicColor(on: Boolean) = app.appearance.setDynamicColor(on)
 
     /** Sparar valet; själva ikonen byts när man lämnar appen (se MainActivity.onStop). */
     fun setIcon(id: String) = app.appearance.setIcon(id)
-
-    fun setTestPremium(on: Boolean) = app.premium.setTestUnlocked(on)
 
     /** Namnetiketter för stjärnbilder (mitt i figuren). */
     val constellationLabels: List<SkyLabel> = constellations.mapIndexed { index, c ->
@@ -190,19 +184,32 @@ class SkyViewModel(private val app: StellidexApp, languageCode: String) : ViewMo
     /** Spektralklass per stjärna ("hip:27989" → "M2Ib"). */
     private val spectral: Map<String, String> by lazy { app.loadSpectralTypes() }
 
+    /** false när appen är i bakgrunden eller täcks av fotoläget/inställningarna – pausar 1 s-looparna. */
+    private val active = MutableStateFlow(true)
+
+    fun setActive(on: Boolean) {
+        active.value = on
+    }
+
     init {
-        // Klockan: räkna om himlen en gång per sekund. (Himlen vrider sig 0,004° per sekund.)
+        // Klockan: räkna om himlen en gång per sekund medan himlen syns (pausas i bakgrunden).
         viewModelScope.launch(Dispatchers.Default) {
-            while (isActive) {
-                tick()
-                delay(1000)
+            active.collectLatest { running ->
+                if (!running) return@collectLatest
+                while (isActive) {
+                    tick()
+                    delay(1000)
+                }
             }
         }
-        // Satelliterna rör sig snabbt: räkna om dem varje sekund (ritningen glider mellan uträkningarna).
+        // Satelliterna rör sig snabbt: räkna om dem varje sekund medan himlen syns (pausas i bakgrunden).
         viewModelScope.launch(Dispatchers.Default) {
-            while (isActive) {
-                runCatching { satelliteTick() }
-                delay(1000)
+            active.collectLatest { running ->
+                if (!running) return@collectLatest
+                while (isActive) {
+                    runCatching { satelliteTick() }
+                    delay(1000)
+                }
             }
         }
         // Ny tid i tidsreglaget → räkna om direkt (den senaste vinner när man drar snabbt).

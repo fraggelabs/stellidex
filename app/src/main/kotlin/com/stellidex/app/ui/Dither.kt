@@ -21,13 +21,14 @@ import androidx.compose.ui.graphics.toArgb
 /** Ett runt sken: [inner] täckning i mitten, [middle] vid [middleAt] (0–1 av radien), noll i kanten. */
 class GlowShader {
     private val shader = RuntimeShader(GLOW)
+    private val cachedBrush = ShaderBrush(shader)
 
     fun brush(center: Offset, radius: Float, color: Color, inner: Float, middle: Float, middleAt: Float): ShaderBrush {
         shader.setFloatUniform("center", center.x, center.y)
         shader.setFloatUniform("radius", radius.coerceAtLeast(1f))
         shader.setColorUniform("color", color.copy(alpha = 1f).toArgb())
         shader.setFloatUniform("stops", inner, middle, middleAt.coerceIn(0.01f, 0.99f))
-        return ShaderBrush(shader)
+        return cachedBrush
     }
 }
 

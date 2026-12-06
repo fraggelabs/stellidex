@@ -359,7 +359,6 @@ private fun Answer(night: PhotoNight, time: (Long) -> String, dayFormat: DateTim
 private fun cloudSentence(clouds: CloudForecast?, hours: List<CloudHour>?, plan: NightPlan, time: (Long) -> String): String {
     return when {
         clouds == null -> stringResource(R.string.photo_clouds_loading)
-        clouds is CloudForecast.OutOfArea -> stringResource(R.string.photo_clouds_out_of_area)
         clouds is CloudForecast.Offline -> stringResource(R.string.photo_clouds_offline)
         hours == null -> stringResource(R.string.photo_clouds_too_far)
         else -> {

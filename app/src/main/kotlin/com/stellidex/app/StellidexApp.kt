@@ -41,9 +41,6 @@ class StellidexApp : Application() {
     /** Notiser om klara, mörka nätter (fotoläget). */
     val clearNightAlerts: com.stellidex.data.ClearNightAlerts by lazy { com.stellidex.data.ClearNightAlerts(this, applicationScope) }
 
-    /** Stellidex Premium (fotoläget, teman, appikoner). */
-    val premium: com.stellidex.data.Premium by lazy { com.stellidex.data.Premium(this, applicationScope) }
-
     /** Valt färgtema och appikon. */
     val appearance: com.stellidex.data.AppearanceSettings by lazy { com.stellidex.data.AppearanceSettings(this, applicationScope) }
 
@@ -53,7 +50,7 @@ class StellidexApp : Application() {
     /** Notiser om norrsken, ISS-passager och meteorsvärmar. */
     val eventAlerts: com.stellidex.data.EventAlerts by lazy { com.stellidex.data.EventAlerts(this, applicationScope) }
 
-    /** Fotoläget: molnprognos från SMHI. */
+    /** Fotoläget: molnprognos från MET Norway. */
     val clouds: com.stellidex.data.CloudRepository by lazy { com.stellidex.data.CloudRepository(this) }
 
     /** Messier-katalogen (fotolägets mål). */

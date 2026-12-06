@@ -1,0 +1,4 @@
+Första versionen med öppen källkod (GPL-3.0):
+- Allt upplåst: stjärnkarta, fotoläge, 16 färgteman och 7 appikoner
+- Helt fri från Google Play Services och Play Billing (använder Androids inbyggda LocationManager)
+- Global molnprognos från MET Norway (Locationforecast 2.0)

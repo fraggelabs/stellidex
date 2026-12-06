@@ -32,7 +32,7 @@ Stellidex följer Googles Material Design 3 och Material 3 Expressive (https://m
 
 ## Arbetsflöde (git)
 
-Koden ligger i det privata repot `fragge1337/stellidex`. `main` ska alltid gå att bygga och vara provad.
+Koden ligger i repot `fraggelabs/stellidex`. `main` ska alltid gå att bygga och vara provad.
 
 1. Varje ändring görs på en egen gren från `main`, med ett kort svenskt namn (till exempel `tonad-mark`). Aldrig direkt på `main`.
 2. Provas i emulatorn och installeras sedan på användarens telefon och platta, så att användaren kan prova innan något slås ihop.

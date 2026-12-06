@@ -36,7 +36,7 @@ import kotlin.math.roundToInt
 /**
  * Händelsenotiser. Ett jobb i bakgrunden tittar var tredje timme:
  *  - Norrsken (kväll, 14–23): Kp-prognosen för nattens mörka timmar når det som behövs här, och
- *    SMHI lovar inte mulet hela tiden. Högst en per natt.
+ *    molnprognosen lovar inte mulet hela tiden. Högst en per natt.
  *  - Meteorsvärmar (eftermiddag, 14–21): i natt är toppnatten för en stor svärm som syns härifrån.
  *  - ISS: passager som når minst [ISS_MIN_ALTITUDE_DEG] de närmaste sex timmarna får var sitt
  *    alarm tio minuter före. Alarmen är inte exakta (ingen särskild behörighet), så de kan komma
@@ -95,7 +95,7 @@ class EventsWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         return Result.success()
     }
 
-    /** Mulet (sju åttondelar eller mer) varje timme SMHI har för den tiden. Utan prognos: inte mulet. */
+    /** Mulet (sju åttondelar eller mer) varje timme prognosen har för den tiden. Utan prognos: inte mulet. */
     private suspend fun overcast(app: StellidexApp, lat: Double, lon: Double, from: Long, to: Long): Boolean {
         val hours = (app.clouds.forecast(lat, lon) as? CloudForecast.Hours)?.hours ?: return false
         val during = hours.filter { it.timeMillis in from..to }

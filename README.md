@@ -1,60 +1,50 @@
 # Stellidex
 
-Native Android-app: peka telefonen mot något som lyser på himlen och se vad det är.
+Fri och öppen stjärnkarta för Android – peka telefonen mot natthimlen och se vad som lyser, eller planera nattens astrofotografering.
 
-Hela planen (arkitektur, etapper, risker) finns i `C:\Users\andre\.claude\plans\pasted-content-id-9cfd-jag-vill-lexical-dusk.md`.
-Nuläge: **etapp 0 klar** – projektet bygger, katalogdatan är genererad, appen visar en kontrollskärm.
+- **Stjärnhimlen i realtid (OpenGL ES 3.0):** 8 870 stjärnor (Hipparcos), 88 stjärnbilder, Vintergatan, sol, måne, planeter, Messier-objekt samt satelliter (ISS och Starlink).
+- **Fotoläge:** nattens bästa mörka fönster, global molnprognos (MET Norway), månfaskalender, mål (Messier), kamerainställningar med NPF-regeln samt händelser (norrsken/Kp, ISS-passager, meteorsvärmar) med valfria notiser.
+- **Gjord för mörker:** alltid mörkt Material 3 Expressive-gränssnitt, 16 färgteman, 7 appikoner och ett riktigt rött nattläge som bevarar mörkerseendet.
+- **Integritetsvänlig och helt FOSS:** inget konto, ingen spårning, inga annonser och inga Google Play-beroenden. Fungerar offline (nät används bara för satellitbanor, molnprognos och Kp-index).
+- **Språk:** svenska och engelska.
 
-## Öppna projektet i Android Studio
-
-1. Starta Android Studio → **Open** → välj mappen `stellidex`.
-2. Vänta tills raden "Gradle sync" längst ner är klar (första gången tar det några minuter).
-3. Välj enhet i listan högst upp och tryck på den gröna **Run**-pilen.
-
-## Köra på Galaxy S25 och Tab S9+ (görs en gång per enhet)
-
-1. På enheten: **Inställningar → Om telefonen/surfplattan → Programvaruinformation** → tryck sju gånger på **Versionsnummer**. Nu finns menyn *Utvecklaralternativ*.
-2. **Inställningar → Utvecklaralternativ** → slå på **USB-felsökning**.
-3. Koppla in enheten med USB-kabel och svara **Tillåt** på frågan om felsökning.
-4. Enheten dyker upp i enhetslistan i Android Studio. Tryck **Run**.
-
-Trådlöst går också: *Utvecklaralternativ → Trådlös felsökning*, och i Android Studio *enhetslistan → Pair Devices Using Wi-Fi*.
-
-**Vad du ska se i etapp 0:** svart skärm med texten "Stellidex", "Stjärnor i den inbyggda katalogen: 8870", "Stjärnbilder: 88" och solens höjd i Stockholm just nu. Byt systemspråk till engelska så ska texterna bli engelska.
-
-## Mappar
+## Moduler
 
 | Mapp | Innehåll |
 |---|---|
-| `app` | Själva appen: skärmar, tema, navigation |
-| `core-astro` | Astronomiberäkningar (ren Kotlin, testas på datorn) |
-| `core-catalog` | Läser den inbakade stjärnkatalogen |
-| `core-sensors` | Telefonens riktning (etapp 1) |
-| `core-render` | Ritar himlen med OpenGL (etapp 1) |
-| `core-data` | Nätdata, plats, inställningar (etapp 1–2) |
-| `feature-photo` | Fotografläget och betalväggen (etapp 3) |
+| `app` | Själva appen: himmel, fotoläge, tema, inställningar och notiser |
+| `core-astro` | Astronomiberäkningar, SGP4, natt- och fotoverktyg (ren Kotlin) |
+| `core-catalog` | Läser den binära stjärn-, stjärnbilds- och ortkatalogen |
+| `core-sensors` | Telefonens riktning med Androids inbyggda sensorer (`SensorManager`) |
+| `core-render` | Ritar himlen med OpenGL ES 3.0 |
+| `core-data` | Plats (`LocationManager`), inställningar, MET Norway, CelesTrak och NOAA |
+| `baselineprofile` | Generering av Baseline Profile för snabb kallstart |
 | `tools-catalogbuilder` | Verktyg som bygger appens datafiler – följer inte med i appen |
 
-## Köra testerna
+## Bygga och testa
 
-I Android Studio: högerklicka på en modul (t.ex. `core-astro`) → **Run 'Tests in …'**.
-Eller alla på en gång i Gradle-panelen (elefantikonen till höger): `Stellidex → Tasks → verification → test`.
+Kräver JDK 25 (t.ex. Android Studios JBR eller Temurin 25) och Android SDK 37 (`minSdk = 33`).
 
-## Bygga om katalogdatan
+```bash
+# Enhetstester
+./gradlew :core-astro:test :core-catalog:test :core-data:test :core-render:test :core-sensors:test :app:testDebugUnitTest
 
-Behövs bara om något i `tools-catalogbuilder/data` ändras, t.ex. när du rättar ett namn i `names.csv`:
+# Bygg debug- och release-APK
+./gradlew :app:assembleDebug :app:assembleRelease
+```
 
-Gradle-panelen → `tools-catalogbuilder → Tasks → application → run`.
+### Bygga om katalogdatan
 
-Verktyget skriver `stars.bin`, `constellations.bin`, `names_sv.tsv` och `names_en.tsv` till `app/src/main/assets`.
+Behövs bara om något i `tools-catalogbuilder/data` ändras (t.ex. `names.csv`):
 
-### Granska namnlistan
+```bash
+./gradlew :tools-catalogbuilder:run
+```
 
-`tools-catalogbuilder/data/names.csv` innehåller alla svenska namn. Sista kolumnen är status:
-`ok`, `granska` (troligen rätt, inte dubbelkollad) eller `osäker` (flera varianter förekommer – titta särskilt på dem).
-Ändra statusen till `ok` när du kontrollerat en rad, och bygg om katalogdatan.
+Verktyget genererar `stars.bin`, `constellations.bin`, `names_sv.tsv` och `names_en.tsv` till `app/src/main/assets`.
 
-## Bra att veta
+## Licens och datakällor
 
-- **`applicationId`** i `app/build.gradle.kts` är `com.stellidex.app`. Det går inte att ändra efter första publiceringen i Google Play.
-- Licenser och datakällor: se `LICENSES.md`.
+Stellidex källkod är licensierad under **GNU General Public License v3.0** – se [LICENSE](LICENSE).
+
+Samtliga datakällor, källhänvisningar och tredjepartslicenser (inklusive ESA Hipparcos/Gaia under `CC BY-NC 3.0 IGO`, Stellarium under `CC BY-SA`, MET Norway, GeoNames och Solar System Scope under `CC BY 4.0`) dokumenteras i [LICENSES.md](LICENSES.md).

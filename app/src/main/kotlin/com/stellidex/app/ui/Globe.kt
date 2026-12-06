@@ -42,7 +42,7 @@ import kotlin.math.sqrt
  *   stängas var man än tar tag i det.
  */
 @Composable
-fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Modifier = Modifier) {
+fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Modifier = Modifier, animate: Boolean = true) {
     val context = LocalContext.current
     var surface by remember(body) { mutableStateOf<Bitmap?>(null) }
     var rings by remember { mutableStateOf<Bitmap?>(null) }
@@ -56,14 +56,21 @@ fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Mod
     }
 
     val shader = remember { RuntimeShader(GLOBE_SHADER) }
+    val shaderBrush = remember(shader) { ShaderBrush(shader) }
     val glow = remember { GlowShader() }
     val emptyRings = remember { Bitmap.createBitmap(4, 1, Bitmap.Config.ARGB_8888) }
+    // Skapa BitmapShader bara när texturen ändras – inte varje bildruta.
+    val surfaceShader = remember(surface) { surface?.let { BitmapShader(it, Shader.TileMode.REPEAT, Shader.TileMode.CLAMP) } }
+    val ringBitmap = if (body == SolarBody.SATURN && rings != null) rings!! else emptyRings
+    val ringsShader = remember(ringBitmap) { BitmapShader(ringBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
 
-    // Tid för den automatiska rotationen.
-    var time by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(Unit) {
+    // Tid för den automatiska rotationen. Månen snurrar inte, och när arket är hopfällt pausar loopen.
+    var time by remember(body) { mutableLongStateOf(0L) }
+    LaunchedEffect(body, animate) {
+        if (!animate || body == SolarBody.MOON) return@LaunchedEffect
+        val base = time
         val start = withFrameNanos { it }
-        while (true) withFrameNanos { time = it - start }
+        while (true) withFrameNanos { time = base + (it - start) }
     }
 
     val facts = SolarSystemFacts.facts.getValue(body)
@@ -79,6 +86,7 @@ fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Mod
 
     Canvas(modifier.semantics { contentDescription = description }) {
         val bitmap = surface ?: return@Canvas
+        val surfShader = surfaceShader ?: return@Canvas
         val hasRings = body == SolarBody.SATURN && rings != null
         val minSide = minOf(size.width, size.height)
         val radius = minSide * if (hasRings) 0.2f else 0.36f
@@ -92,9 +100,8 @@ fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Mod
 
         // En automatisk varv per 40 sekunder; månen står still (vi ser alltid samma sida).
         val autoSpin = if (body == SolarBody.MOON) 0f else (time / 1e9f) * (2f * PI.toFloat() / 40f)
-        val ringBitmap = if (hasRings) rings!! else emptyRings
-        shader.setInputShader("surface", BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.CLAMP))
-        shader.setInputShader("rings", BitmapShader(ringBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
+        shader.setInputShader("surface", surfShader)
+        shader.setInputShader("rings", ringsShader)
         shader.setFloatUniform("texSize", bitmap.width.toFloat(), bitmap.height.toFloat())
         shader.setFloatUniform("ringSize", ringBitmap.width.toFloat(), ringBitmap.height.toFloat())
         shader.setFloatUniform("center", center.x, center.y)
@@ -106,7 +113,7 @@ fun Globe(body: SolarBody, state: BodyState?, description: String, modifier: Mod
         shader.setFloatUniform("kind", if (body == SolarBody.SUN) 1f else 0f)
         shader.setFloatUniform("hasRings", if (hasRings) 1f else 0f)
         shader.setFloatUniform("rim", rimStrength(body))
-        drawRect(ShaderBrush(shader))
+        drawRect(shaderBrush)
     }
 }
 

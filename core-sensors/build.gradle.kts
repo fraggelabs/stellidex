@@ -18,7 +18,5 @@ android {
 
 dependencies {
     implementation(libs.kotlinx.coroutines.android)
-    // Fused Orientation Provider: telefonens riktning med felmått.
-    implementation(libs.play.services.location)
     testImplementation(libs.junit)
 }
