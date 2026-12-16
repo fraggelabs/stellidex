@@ -3,13 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.stellidex.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ffraggelabs%2Fstellidex%22%2C%22author%22%3A%22fraggelabs%22%2C%22name%22%3A%22Stellidex%22%7D">
-    <img src="branding/badge-obtainium.svg" alt="Get it on Obtainium" height="58" />
-  </a>
-  &nbsp;&nbsp;
-  <a href="https://github.com/fraggelabs/stellidex/releases/latest">
-    <img src="branding/badge-github-apk.svg" alt="Download Android APK" height="58" />
-  </a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.stellidex.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ffraggelabs%2Fstellidex%22%2C%22author%22%3A%22fraggelabs%22%2C%22name%22%3A%22Stellidex%22%7D"><img src="branding/badge-obtainium.svg" alt="Get it on Obtainium" width="232" height="66" /></a>
+  <a href="https://github.com/fraggelabs/stellidex/releases/latest"><img src="branding/badge-github-apk.svg" alt="Download Android APK" width="232" height="66" /></a>
 </p>
 
 <p align="center">
@@ -27,13 +22,10 @@ Fri och öppen stjärnkarta för Android – peka telefonen mot natthimlen och s
 - **Språk:** svenska och engelska.
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Stjärnhimlen i realtid" width="23%" />
-  &nbsp;
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Faktakort med 3D-planet" width="23%" />
-  &nbsp;
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Fotoläge och molnprognos" width="23%" />
-  &nbsp;
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Inställningar och teman" width="23%" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Stjärnhimlen i realtid" width="24%" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Faktakort med 3D-planet" width="24%" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Fotoläge och molnprognos" width="24%" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Inställningar och teman" width="24%" />
 </p>
 
 ## Installation
