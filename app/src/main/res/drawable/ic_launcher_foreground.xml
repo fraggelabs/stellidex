@@ -1,28 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Appikonen (Klassisk): sökarring, månskära och en liten stjärnbild i pistasch, som standardtemats accent. Används också som enfärgad ikon (temaikoner). -->
+<!-- Standardikon (Lins): bruten studioram i mörkblå/kobolt med stjärnkompass i mitten. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Sökarringen: fyra bågar runt himlen man pekar på. -->
+
+    <!-- Inre tunn mätcirkel -->
     <path
-        android:pathData="M41,31.483 A26,26 0 0,1 67,31.483 M76.517,41 A26,26 0 0,1 76.517,67 M67,76.517 A26,26 0 0,1 41,76.517 M31.483,67 A26,26 0 0,1 31.483,41"
-        android:strokeColor="#FFB4C8A2"
-        android:strokeWidth="4.6"
+        android:pathData="M54,34.4 A19.6,19.6 0,1 1,54,73.6 A19.6,19.6 0,1 1,54,34.4 Z"
+        android:strokeColor="#FF1E3A8A"
+        android:strokeAlpha="0.78"
+        android:strokeWidth="0.65" />
+
+    <!-- Minimala axelmarkeringar -->
+    <path
+        android:pathData="M54,30.2 L54,38.0 M70.0,54 L77.8,54"
+        android:strokeColor="#FF60A5FA"
+        android:strokeWidth="0.85"
         android:strokeLineCap="round" />
-    <!-- Månskäran. -->
     <path
-        android:fillColor="#FFB4C8A2"
-        android:pathData="M55.406,35.234 A12.5,12.5 0 1,0 65.248,49.996 A9.5,9.5 0 1,1 55.406,35.234 Z" />
-    <!-- En liten stjärnbild under månen. -->
+        android:pathData="M54,70.0 L54,77.8 M30.2,54 L38.0,54"
+        android:strokeColor="#FF1E40AF"
+        android:strokeWidth="0.85"
+        android:strokeLineCap="round" />
+
+    <!-- Yttre bruten studioram (två symmetriska bågar) -->
     <path
-        android:pathData="M42,69 Q48,66.4 54,65.5 Q60.5,64.4 67,61"
-        android:strokeColor="#FFB4C8A2"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:pathData="M79.117,41.625 A28,28 0,0 1,39.258,77.805 M28.883,66.375 A28,28 0,0 1,68.742,30.195"
+        android:strokeWidth="2.3"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="26"
+                android:startY="26"
+                android:endX="82"
+                android:endY="82">
+                <item android:offset="0.0" android:color="#FF60A5FA" />
+                <item android:offset="0.5" android:color="#FF2563EB" />
+                <item android:offset="1.0" android:color="#FF1E3A8A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Markör centrerad i övre högra öppningen -->
     <path
-        android:fillColor="#FFB4C8A2"
-        android:pathData="M42,69m-3.2,0a3.2,3.2 0,1 1,6.4,0a3.2,3.2 0,1 1,-6.4,0 M54,65.5m-2.9,0a2.9,2.9 0,1 1,5.8,0a2.9,2.9 0,1 1,-5.8,0 M67,61m-3.2,0a3.2,3.2 0,1 1,6.4,0a3.2,3.2 0,1 1,-6.4,0" />
+        android:fillColor="#FF93C5FD"
+        android:pathData="M74.733,35.181m-2.0,0a2.0,2.0 0,1 1,4.0,0a2.0,2.0 0,1 1,-4.0,0" />
+
+    <!-- Appspecifik mittsymbol: fyruddig himmelsstjärna -->
+    <path
+        android:pathData="M54,40.0 L57.7,50.3 L68.0,54 L57.7,57.7 L54,68.0 L50.3,57.7 L40.0,54 L50.3,50.3 Z"
+        android:strokeWidth="1.8"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="40"
+                android:startY="68"
+                android:endX="68"
+                android:endY="40">
+                <item android:offset="0.0" android:color="#FF3B82F6" />
+                <item android:offset="1.0" android:color="#FFEFF6FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Centrumpunkt -->
+    <path
+        android:fillColor="#FFEFF6FF"
+        android:pathData="M54,54m-2.3,0a2.3,2.3 0,1 1,4.6,0a2.3,2.3 0,1 1,-4.6,0" />
 </vector>

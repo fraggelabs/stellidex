@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!--
+    FRAGGELABS DESIGNMALL – "LINS" (mörkblå & svart)
+    Återanvändbar bas för alla appar (Android, iPhone, PWA och favicon).
+    Behåll bakgrund, ytterring och markör oförändrade och byt bara ut
+    <g id="app-symbol"> längst ner (inom radien ~76 px runt centrum 256,256).
+  -->
+  <defs>
+    <radialGradient id="lins-bg" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#0F244F"/>
+      <stop offset="58%" stop-color="#071024"/>
+      <stop offset="100%" stop-color="#030509"/>
+    </radialGradient>
+    <linearGradient id="lins-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="lins-symbol" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#EFF6FF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- GEMENSAM BAS (ändra inte mellan appar) -->
+  <rect width="512" height="512" fill="url(#lins-bg)"/>
+  <circle cx="256" cy="256" r="146" fill="none" stroke="url(#lins-ring)" stroke-width="11"
+          stroke-linecap="round" stroke-dasharray="386.15 72.52" transform="rotate(-28 256 256)"/>
+  <circle cx="256" cy="256" r="102" fill="none" stroke="#1E3A8A" stroke-width="2.5" stroke-opacity="0.78"/>
+  <circle cx="364.1" cy="157.9" r="9.5" fill="#93C5FD"/>
+
+  <!-- ====================================================================== -->
+  <!-- BYT BARA HÄR PER APP (håll symbolen ungefär inom x: 184..328, y: 184..328) -->
+  <!-- ====================================================================== -->
+  <g id="app-symbol">
+    <!-- Exempel 1 (aktivt): enkel abstrakt puls / linjegraf -->
+    <path d="M 192 278 L 236 218 L 274 268 L 320 208"
+          fill="none" stroke="url(#lins-symbol)" stroke-width="10"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="320" cy="208" r="10" fill="#EFF6FF"/>
+
+    <!-- Exempel 2: minimalistisk våg (avkommentera vid behov)
+    <path d="M 186 256 Q 221 196 256 256 T 326 256"
+          fill="none" stroke="url(#lins-symbol)" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="256" cy="256" r="9" fill="#EFF6FF"/>
+    -->
+
+    <!-- Exempel 3: geometrisk kub / prisma (avkommentera vid behov)
+    <polygon points="256,190 314,224 314,288 256,322 198,288 198,224"
+             fill="none" stroke="url(#lins-symbol)" stroke-width="9" stroke-linejoin="round"/>
+    <line x1="256" y1="256" x2="256" y2="322" stroke="#60A5FA" stroke-width="6" stroke-linecap="round"/>
+    <line x1="256" y1="256" x2="314" y2="224" stroke="#93C5FD" stroke-width="6" stroke-linecap="round"/>
+    <line x1="256" y1="256" x2="198" y2="224" stroke="#60A5FA" stroke-width="6" stroke-linecap="round"/>
+    -->
+  </g>
+</svg>

@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 # En ny push till samma PR avbryter den gamla körningen.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -28,7 +31,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Enhetstester
-        run: ./gradlew :core-astro:test :core-catalog:test :core-data:test :core-render:test :app:testDebugUnitTest
+        run: ./gradlew :core-astro:test :core-catalog:test :core-data:test :core-render:test :core-sensors:test :app:testDebugUnitTest
 
       - name: Bygg appen
         run: ./gradlew :app:assembleDebug

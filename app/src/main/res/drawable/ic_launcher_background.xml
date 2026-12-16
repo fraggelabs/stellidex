@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Standardbakgrund (Lins): djup midnattsblå mot kolsvart kant. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient
-        android:angle="90"
-        android:startColor="#0B1026"
-        android:endColor="#05060F" />
+        android:type="radial"
+        android:centerX="0.5"
+        android:centerY="0.46"
+        android:gradientRadius="70%p"
+        android:startColor="#0F244F"
+        android:centerColor="#071024"
+        android:endColor="#030509" />
 </shape>
