@@ -1,0 +1,90 @@
+# Bygger, testar, signerar och publicerar en release-APK till GitHub Releases
+# varje gång en v*-tagg pushas (används bl.a. av Obtainium).
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Befintlig tagg att bygga release för (t.ex. v1.0.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checka ut källkoden
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      # Samma JDK som Android Studio använder (25).
+      - name: Sätt upp JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Sätt upp Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Kör enhetstester
+        run: ./gradlew :core-astro:test :core-catalog:test :core-data:test :core-render:test :core-sensors:test :app:testDebugUnitTest
+
+      - name: Återställ release-keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "RELEASE_KEYSTORE_BASE64 saknas i GitHub Secrets." >&2
+            exit 1
+          fi
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: Bygg signerad release-APK
+        env:
+          RELEASE_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease
+
+      - name: Verifiera APK-signatur och skapa SHA-256
+        env:
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p dist
+          APK_OUT="dist/Stellidex-${TAG_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK_OUT"
+
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose --print-certs "$APK_OUT"
+
+          (cd dist && sha256sum "Stellidex-${TAG_NAME}.apk" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Publicera GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
+        run: |
+          VERSION="${TAG_NAME#v}"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist/* --clobber
+          else
+            gh release create "$TAG_NAME" dist/* \
+              --title "Stellidex ${VERSION}" \
+              --generate-notes
+          fi
+
+      - name: Rensa temporär keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

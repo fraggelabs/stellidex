@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Stellidex huvudikon – designsystem Lins (mörkblå & svart) -->
+  <defs>
+    <radialGradient id="lins-bg" cx="50%" cy="46%" r="68%">
+      <stop offset="0%" stop-color="#0F244F"/>
+      <stop offset="58%" stop-color="#071024"/>
+      <stop offset="100%" stop-color="#030509"/>
+    </radialGradient>
+    <linearGradient id="lins-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="lins-symbol" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#EFF6FF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Bakgrund (full kvadrat utan transparens för iOS/PWA) -->
+  <rect width="512" height="512" fill="url(#lins-bg)"/>
+
+  <!-- Yttre bruten studioram (identisk på alla appar i serien) -->
+  <circle cx="256" cy="256" r="146" fill="none" stroke="url(#lins-ring)" stroke-width="11"
+          stroke-linecap="round" stroke-dasharray="386.15 72.52" transform="rotate(-28 256 256)"/>
+
+  <!-- Inre tunn mätcirkel -->
+  <circle cx="256" cy="256" r="102" fill="none" stroke="#1E3A8A" stroke-width="2.5" stroke-opacity="0.78"/>
+
+  <!-- Fyra minimala axelmarkeringar -->
+  <line x1="256" y1="132" x2="256" y2="172" stroke="#60A5FA" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="256" y1="340" x2="256" y2="380" stroke="#1E40AF" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="132" y1="256" x2="172" y2="256" stroke="#1E40AF" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="340" y1="256" x2="380" y2="256" stroke="#60A5FA" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Markör exakt centrerad i ytterringens övre högra öppning (-42.23°) -->
+  <circle cx="364.1" cy="157.9" r="9.5" fill="#93C5FD"/>
+
+  <!-- Appspecifik mittsymbol: Stellidex himmelsstjärna -->
+  <path d="M 256 184 L 275 237 L 328 256 L 275 275 L 256 328 L 237 275 L 184 256 L 237 237 Z"
+        fill="none" stroke="url(#lins-symbol)" stroke-width="8.5" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="11.5" fill="#EFF6FF"/>
+</svg>

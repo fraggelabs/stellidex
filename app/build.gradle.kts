@@ -11,23 +11,47 @@ android {
     }
 
     defaultConfig {
-        // OBS: applicationId är appens permanenta id i Google Play och kan inte ändras efter
+        // OBS: applicationId är appens permanenta id och kan inte ändras efter
         // första publiceringen.
         applicationId = "com.stellidex.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
-    // F-Droid kräver att Googles signerade beroendeblock inte bakas in i APK eller AAB.
+    // Utelämnar Googles signerade beroendeblock ur APK/AAB för rena FOSS-byggen.
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
     }
 
+    // Signering läses bara från miljövariabler (GitHub Secrets eller lokalt release-bygge).
+    val releaseKeystoreFile = providers.environmentVariable("RELEASE_KEYSTORE_FILE").orNull
+    val releaseKeystorePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull
+    val releaseKeyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
+    val releaseKeyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull
+    val hasReleaseSigning = !releaseKeystoreFile.isNullOrBlank() &&
+        !releaseKeystorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystoreFile!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
                 keepRules {

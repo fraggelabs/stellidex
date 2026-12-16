@@ -11,3 +11,8 @@ build/
 
 # Nedladdade råkataloger (stora). De filtrerade källfilerna i tools-catalogbuilder/data checkas in.
 /tools-catalogbuilder/raw/
+
+# Signeringsnycklar för Android-releaser (ska aldrig committas)
+*.jks
+*.keystore
+keystore.properties

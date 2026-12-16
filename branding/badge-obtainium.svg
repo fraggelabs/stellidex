@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="58" viewBox="0 0 224 58" role="img" aria-label="Get it on Obtainium">
+  <defs>
+    <linearGradient id="obt-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E234E"/>
+      <stop offset="55%" stop-color="#071229"/>
+      <stop offset="100%" stop-color="#04070F"/>
+    </linearGradient>
+    <linearGradient id="obt-border" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#2563EB" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#1E3A8A" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="obt-icon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Knappbakgrund och subtil koboltram -->
+  <rect x="1" y="1" width="222" height="56" rx="12" fill="url(#obt-bg)" stroke="url(#obt-border)" stroke-width="1.4"/>
+
+  <!-- Abstrakt Obtainium-ikon (ring med nedladdningspil i Lins-stil) -->
+  <g transform="translate(18, 11)">
+    <circle cx="18" cy="18" r="15" fill="none" stroke="#2563EB" stroke-width="2.4"
+            stroke-linecap="round" stroke-dasharray="40 7.12" transform="rotate(-28 18 18)"/>
+    <circle cx="29.1" cy="7.9" r="1.9" fill="#93C5FD"/>
+    <path d="M18 11.5 L18 22.5 M13.5 18.5 L18 23.2 L22.5 18.5"
+          fill="none" stroke="url(#obt-icon)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Typografi -->
+  <text x="66" y="23" fill="#93C5FD" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+        font-size="10.5" font-weight="600" letter-spacing="1.4">GET IT ON</text>
+  <text x="66" y="44" fill="#F8FAFC" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+        font-size="20" font-weight="700" letter-spacing="-0.3">Obtainium</text>
+</svg>
